@@ -143,9 +143,11 @@ haploid model can also be used to save class time.
 ### 2.1 Header And Records
 
 ```bash
-bcftools view -h peek.snps.vcf.gz | grep -E '^##(contig|FORMAT)' | cut -c1-80 | head -8
-bcftools view -H peek.snps.vcf.gz | head -3 | cut -c1-150
+bcftools view -h peek.snps.vcf.gz | grep -E '^##(contig|FORMAT)' | cut -c1-80 | sed -n '1,8p'
+bcftools view -H peek.snps.vcf.gz | sed -n '1,3p' | cut -c1-150
 ```
+
+As in Lab 4A, `sed -n '1,8p'` prints the first lines without stopping early, so no command reports a `Broken pipe`.
 
 The `##contig` lines list the assembly's contig names and lengths, like a BAM's `@SQ`. These help check compatibility, but matching names and lengths do not prove that two FASTA files contain identical sequences. Keep the actual reference used for calling.
 
