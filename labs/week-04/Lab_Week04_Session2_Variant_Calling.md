@@ -53,7 +53,7 @@ The [BGISEQ BioSample](https://www.ebi.ac.uk/ena/browser/api/xml/SAMN24477750) a
 **S288C**, but they are separate samples, collected almost a year apart. A difference
 between the reads and the assembly could be an assembly error, a real difference
 between the two cultures, or a mapping artifact. Treat every call as a candidate to
-investigate, not as a correction to make.
+investigate, not as a correction to make. Section 3.4 shows how different the two samples turn out to be.
 
 ## Part 1: Submit The Caller, Now
 
@@ -335,55 +335,143 @@ It may be an error in the HiFi assembly, or a real difference between the two se
 
 **Checkpoint 3.** Counts before and after SNP filtering are recorded, with an interpretation of the observed support groups, including an absent group if applicable.
 
----
+### 3.4 See The SNPs
 
-## Going Further (Optional)
-
-For those who finish early:
-
-- **A second caller.** DeepVariant also supports haploid calling through `--haploid_contigs`, which takes the names of this assembly's contigs. Comparing two callers requires normalising both VCFs first (`bcftools norm -f asm.fa -m -any`) and then intersecting them (`bcftools isec`).
-- **Which calls touch a gene?** Annotate the filtered calls against your Week 3 BRAKER3 gene models. VEP needs to know which transcripts code for protein, and BRAKER3 does not say, so add that attribute while preparing the file:
-
-First select the annotation and the exact FASTA it describes. For your own Week 3
-annotation:
+A picture shows patterns that counts hide: where the SNPs sit, how mixed they are, and what the filters removed. First write one table of every biallelic SNP, this time labelling the calls that fail the Section 3.1 filters instead of removing them:
 
 ```bash
-ANNOTATION_ASM="$MYWORK/week-03/session-02/asm.fa"
-GFF="$MYWORK/week-03/session-02/braker/braker.gff3"
+bcftools filter -s hardfail -e 'QD<2 || FS>60 || MQ<40 || SOR>3' calls.snps.vcf.gz \
+  | bcftools query -f '%CHROM\t%POS\t%FILTER\t%INFO/DP\t%INFO/QD\t%INFO/MQ\t[%AD]\n' \
+  > snps_for_plots.tsv
+head -3 snps_for_plots.tsv
+[ -s asm.fa.fai ] || samtools faidx asm.fa     # contig lengths for the map
 ```
 
-If you used the staged callset, use these assignments instead:
+Column 3 is `PASS` for calls that pass and `hardfail` for the rest. Now draw three images from it with R:
 
 ```bash
-ANNOTATION_ASM="$SHARED/fallback/asm.fa"
-GFF="$SHARED/fallback/braker.gff3"
+cat > plot_snps.R <<'EOF'
+# Three pictures of the SNP calls: where they are, how mixed they are, and what the filters removed
+if (capabilities("cairo")) options(bitmapType = "cairo")   # draw PNGs without a display
+
+snps <- read.delim("snps_for_plots.tsv", header = FALSE, na.strings = ".",
+                   col.names = c("contig", "pos", "filter", "dp", "qd", "mq", "ad"))
+fai <- read.delim("asm.fa.fai", header = FALSE)[, 1:2]
+names(fai) <- c("contig", "length")
+depth <- read.delim("call_depth.mosdepth.summary.txt")
+mean_depth <- depth$mean[depth$chrom == "total"]
+
+# fraction of reads with the new base, and the same groups as Section 3.3
+ad <- do.call(rbind, strsplit(snps$ad, ","))
+snps$af <- as.numeric(ad[, 2]) / (as.numeric(ad[, 1]) + as.numeric(ad[, 2]))
+snps$group <- ifelse(snps$filter != "PASS", "filtered out",
+                     ifelse(snps$af >= 0.8, "clean", "mixed"))
+col <- c(clean = "#1f77b4", mixed = "#e6550d", "filtered out" = "grey65")
+
+# 1. where the SNPs are, on every contig of 100 kb or more
+big <- fai[fai$length >= 1e5, ]
+big <- big[order(big$length), ]
+y <- match(snps$contig, big$contig)
+png("snp_map.png", width = 1600, height = 1000, res = 150)
+par(mar = c(4, 8, 4, 1))
+plot(NA, xlim = c(0, max(big$length) / 1e6), ylim = c(0.5, nrow(big) + 0.5), yaxt = "n",
+     xlab = "Position (Mb)", ylab = "", main = "Where the SNPs are")
+axis(2, at = seq_len(nrow(big)), labels = big$contig, las = 1, cex.axis = 0.7)
+segments(0, seq_len(nrow(big)), big$length / 1e6, seq_len(nrow(big)), col = "grey85", lwd = 4)
+for (g in names(col)) {
+  k <- snps$group == g & !is.na(y)
+  segments(snps$pos[k] / 1e6, y[k] - 0.35, snps$pos[k] / 1e6, y[k] + 0.35, col = col[g], lwd = 1.5)
+}
+legend("bottomright", legend = names(col), col = col, lwd = 3, bty = "n", cex = 0.8)
+mtext(sprintf("%d of %d SNPs are on contigs shorter than 100 kb and not shown",
+              sum(is.na(y)), nrow(snps)), side = 3, line = 0.3, cex = 0.75)
+invisible(dev.off())
+
+# 2. how mixed each SNP is, against its depth
+k <- !is.na(snps$dp) & snps$dp > 0 & !is.na(snps$af)
+png("snp_af_depth.png", width = 1600, height = 1000, res = 150)
+par(mar = c(5, 4, 4, 12))   # room for the legend on the right
+plot(snps$dp[k], snps$af[k], log = "x", col = col[snps$group[k]], pch = 19, cex = 0.8, ylim = c(0, 1),
+     xlab = "Depth at the SNP (DP, log scale)", ylab = "Fraction of reads with the new base",
+     main = "How mixed each SNP is")
+abline(h = 0.8, lty = 2, col = "grey30")
+abline(v = mean_depth, lty = 3, col = "grey30")
+legend("topleft", inset = c(1.02, 0), xpd = TRUE,
+       legend = c(names(col), "clean cut-off (0.8)", "genome-wide mean depth"),
+       col = c(col, "grey30", "grey30"), pch = c(19, 19, 19, NA, NA), lty = c(NA, NA, NA, 2, 3),
+       bty = "n", cex = 0.8)
+invisible(dev.off())
+
+# 3. what the filters removed: calls left of each red line failed
+png("snp_filters.png", width = 1600, height = 750, res = 150)
+par(mfrow = c(1, 2))
+hist(snps$qd, breaks = 40, col = "grey75", border = "white", xlab = "QD",
+     main = "Quality per read (QD); red: filter cut-off")
+abline(v = 2, col = "red", lwd = 2)
+hist(snps$mq, breaks = 40, col = "grey75", border = "white", xlab = "MQ",
+     main = "Mapping quality (MQ); red: filter cut-off")
+abline(v = 40, col = "red", lwd = 2)
+invisible(dev.off())
+
+print(table(snps$group))
+EOF
+
+module load r
+Rscript plot_snps.R
+ls -lh snp_map.png snp_af_depth.png snp_filters.png
 ```
 
-The following block runs annotation only if the annotation FASTA matches the
-calling reference and the GFF exists:
+The script uses the same groups as Section 3.3, clean for an alternative allele fraction of 0.8 or more and mixed below it, plus a third group for the calls the filters removed. Open the images through OnDemand (**Files**), or copy them to your computer:
 
-```bash
-if [ -s "$GFF" ] && cmp -s asm.fa "$ANNOTATION_ASM"; then
-  samtools faidx asm.fa
-  grep -v '^#' "$GFF" \
-    | awk -F'\t' 'BEGIN {OFS="\t"} $3=="mRNA" || $3=="transcript" {sub(/;$/, "", $9); $9 = $9 ";biotype=protein_coding"} {print}' \
-    | sort -k1,1 -k4,4n -k5,5n | bgzip -c > braker.gff3.gz
-  tabix -f -p gff braker.gff3.gz
-  module load vep
-  vep \
-    -i calls.pass.snps.vcf.gz --gff braker.gff3.gz --fasta asm.fa \
-    --tab --fields "Location,Allele,Feature,Consequence" \
-    -o calls.vep.tsv --force_overwrite --no_stats 2> vep.log
-  grep -v '^#' calls.vep.tsv | cut -f4 | tr ',' '\n' | sort | uniq -c | sort -rn
-else
-  echo "Stop: the annotation is missing or its FASTA differs from the calling reference."
-fi
-```
+| Image | What it shows |
+|---|---|
+| `snp_map.png` | Each SNP's position along every contig of 100 kb or more |
+| `snp_af_depth.png` | Each SNP's fraction of reads with the new base, against its depth, with the genome-wide mean depth from Section 3.3 |
+| `snp_filters.png` | QD and MQ for every SNP, with the filter cut-offs in red |
 
-The core subset contains SNPs, so expect consequences such as synonymous or
-missense changes. Exploring indel consequences such as frameshifts requires a
-separately assessed indel callset. A consequence label is not proof that the
-assembly is wrong.
+Figures 2 to 4 show these three images from one run of this lab, made with the class assembly and two million read pairs. Yours should look very similar; compare them with your own before answering.
+
+![SNP positions along the 25 contigs of 100 kb or more, from one run of this lab with 63,707 SNPs. Every chromosome-scale contig is almost solid blue with clean SNPs. Grey filtered calls gather at contig ends and cover two short contigs. Orange mixed calls are few and scattered. A few short contigs carry no SNPs.](assets/variant-calling/snp-map.png)
+
+*Figure 2. Where the SNPs are. Clean SNPs (blue) cover every chromosome-scale contig, so densely that the ticks merge into bars. Filtered calls (grey) gather at contig ends.*
+
+![Fraction of reads with the new base against depth, on a log scale. Clean SNPs lie along the top near 1 at every depth, with curved bands just below 1. Mixed SNPs form a cloud at fractions of 0.5 to 0.75 and depths of 50 to 150, to the right of the genome-wide mean depth of about 35. Filtered calls are spread below 0.8, mostly at lower depth.](assets/variant-calling/snp-allele-fraction-depth.png)
+
+*Figure 3. How mixed each SNP is. Clean SNPs sit near 1 at every depth; mixed SNPs gather at fractions of about 0.5 to 0.7, two to four times the genome-wide mean depth (dotted line).*
+
+![Histograms of QD and MQ for every SNP, with the filter cut-offs in red. QD peaks near 30 with a small tail near zero; nearly every SNP has an MQ of 60.](assets/variant-calling/snp-filters.png)
+
+*Figure 4. What the filters removed. Most SNPs lie far from both cut-offs, so the filters remove only a small tail.*
+
+**Question 5.** In the map, where do the filtered calls gather? In the second image, where do the mixed SNPs sit relative to the mean-depth line, and what are the curved bands just below 1? What did the filters remove?
+
+<details>
+<summary>Answer</summary>
+
+**The map.** SNPs cover every chromosome-scale contig, so densely that the ticks merge into solid bars; Question 6 asks what that means. Filtered calls gather at contig ends, where repeats near the telomeres leave reads with low mapping quality, and they dominate two short contigs that are probably repeat-rich. A few short contigs carry no SNPs at all. Check their depth in Lab 4A's per-contig table: a contig that reads barely reach cannot show SNPs.
+
+**Allele fraction against depth.** Clean SNPs lie along the top, near 1 at every depth. The curved bands just below 1 are SNPs with exactly one, two or three reads carrying the reference base: their fraction is 1 − 1/DP, 1 − 2/DP and so on, which rises toward 1 as depth grows. Mixed SNPs form a cloud at fractions of 0.5 to 0.7 and depths of 50 to 150, two to four times the mean depth. That is the signature of a duplicated region collapsed into one assembled copy: reads from a slightly different second copy pile onto the first, as in Figure 1.
+
+Some clean calls rest on one to five reads. None of the filters tests depth, so a single read can pass as a clean SNP. Adding `INFO/DP<10` to the filter expression would remove them.
+
+**The filters.** QD peaks near 30, and nearly every SNP has an MQ of 60: most calls are well supported by uniquely placed reads. So the filters remove only a small tail, mostly calls with low QD and the few in repeats with low MQ.
+
+</details>
+
+**Question 6.** Your run found tens of thousands of SNPs. Estimate the SNPs per kilobase: number of SNPs ÷ (12,100,000 ÷ 1,000), using the count before filtering from Section 3.2. A good HiFi assembly makes fewer than one error per 100 kb, and two cultures of one strain differ by at most a few dozen mutations. What do most of your SNPs measure?
+
+<details>
+<summary>Answer</summary>
+
+For the run in Figure 2: 63,707 ÷ 12,100 ≈ 5.3 SNPs per kilobase, about one base in 190. That is hundreds of times more than assembly errors could explain: at one error per 100 kb, the whole 12.1 Mb assembly would hold about 120. It is also far more than two cultures of one strain accumulate. Clean SNPs spread evenly along every chromosome are what two genetically different strains look like.
+
+So although both BioSamples are labelled S288C, the BGISEQ reads and the HiFi assembly almost certainly come from different strain backgrounds. Most of these SNPs measure differences between the two samples, not errors in your assembly. To measure assembly errors, you would need reads from the same DNA, such as the HiFi reads the assembly was built from.
+
+The general lesson goes back to Week 1: a metadata label is a claim, and the data can contradict it. Check that two datasets come from the same organism before you interpret their differences.
+
+</details>
+
+**Checkpoint 4.** Everyone has three images of their SNPs, can explain where the mixed calls sit, and has estimated SNPs per kilobase.
 
 ---
 
@@ -396,15 +484,16 @@ assembly is wrong.
 | Read genotypes and allele depths | `bcftools query -f '[%GT]\t[%AD]\n'` |
 | Apply SNP filters | `bcftools filter`, then `bcftools view -f PASS` |
 | Select biallelic SNPs | `bcftools view -m 2 -M 2 -v snps` |
+| Picture the SNPs | `bcftools query` into a table, then `Rscript plot_snps.R` |
 
-**Three things to carry forward:**
+**Four things to carry forward:**
 
 1. A genotype is a model's interpretation of the reads. Set the ploidy to match the organism.
 2. A real difference at a single-copy haploid nuclear locus should have alternative support close to 1. Mixed support needs investigation; its absence from a filtered callset does not rule out mapping problems.
 3. A clean call is a candidate: it can be an assembly error or a real difference between samples, and additional evidence, such as well-mapped original HiFi reads, helps distinguish those explanations.
+4. A metadata label is a claim. Tens of thousands of evenly spread differences mean two genetically different samples, whatever the records say.
 
 ## Software Reference
 
 - [GATK HaplotypeCaller](https://gatk.broadinstitute.org/hc/en-us/articles/5358864757787-HaplotypeCaller)
 - [GATK hard-filtering guidance](https://gatk.broadinstitute.org/hc/en-us/articles/360035531112--How-to-Filter-variants-either-with-VQSR-or-by-hard-filtering)
-- [DeepVariant haploid support](https://github.com/google/deepvariant/blob/r1.6/docs/deepvariant-haploid-support.md)
