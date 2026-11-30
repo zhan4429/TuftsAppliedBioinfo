@@ -193,9 +193,11 @@ bwa-mem2 mem -t 8 -R '@RG\tID:SRR17374239\tSM:SRR17374239\tLB:lib1\tPL:DNBSEQ' \
 ### 2.1 The Header
 
 ```bash
-samtools view -H peek.sam | cut -c1-80 | head -5
+samtools view -H peek.sam | cut -c1-80 | sed -n '1,5p'
 samtools view -H peek.sam | grep -E '^@(RG|PG)' | cut -c1-80
 ```
+
+`sed -n '1,5p'` prints lines 1 to 5, like `head -5`, but keeps reading to the end. `head` stops reading early, and in an interactive job that can make the command before it print a harmless `Broken pipe` message.
 
 The `@SQ` lines carry your contig names and lengths. A BAM made against the published S288C reference would name chromosomes `chrI`, `chrII` and so on, and the two files could never be compared directly.
 
@@ -265,6 +267,11 @@ Low-quality or low-complexity reads, assembly duplications and other ambiguous a
 ---
 
 ## Part 3: QC The Real Alignment
+
+```bash
+squeue -j "$(cat align_job_id.txt)"
+ls -lh sample.bam hifi.bam
+```
 
 ### 3.1 The Headline Numbers
 
