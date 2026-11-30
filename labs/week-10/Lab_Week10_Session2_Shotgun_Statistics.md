@@ -1,13 +1,12 @@
-# Lab 10B — Shotgun Profiles, Community Statistics, and MAG Quality
+# Week 10 Session 2: Shotgun Profiles, Community Statistics, and MAG Quality
 
-**Applied Bioinformatics · Week 10, Session 2**
-**Runs alongside the lecture**
+Applied Bioinformatics - Tufts University Department of Biology
 
 > You will profile one shotgun sample yourself, twice, and see what a single parameter does to the species list. Then you will take the whole cohort through Bracken, diversity statistics and differential abundance, and finish by judging the genomes an assembly pipeline recovered from it.
 
 ---
 
-## Before you start
+## Before You Start
 
 ```bash
 srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
@@ -18,9 +17,9 @@ hostname
 When `hostname` shows a compute node, not a login node, continue in that shell:
 
 ```bash
-export COURSE=/cluster/tufts/yzhang85/bioinfo_course/appliedBio
+export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
-export SHARED=/cluster/tufts/bio_appbio/shared/wk10
+export SHARED=$COURSE/shared/wk10
 export D=$SHARED/shotgun
 export DB=$SHARED/k2_standard_08gb
 
@@ -33,11 +32,11 @@ Rscript -e 'for (p in c("vegan", "ALDEx2", "ANCOMBC", "TreeSummarizedExperiment"
 ls $D
 ```
 
-You will find one sample's reads (`s01_R1`, `s01_R2`, already host-removed), Kraken2 reports for the whole cohort (made with `--confidence 0.1`), the cohort's `metadata.tsv`, and a CheckM2 report from an nf-core/mag run.
+`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, and `$SHARED` holds this week's staged data, which you read but do not change. You will find one sample's reads (`s01_R1`, `s01_R2`, already host-removed), Kraken2 reports for the whole cohort (made with `--confidence 0.1`), the cohort's `metadata.tsv`, and a CheckM2 report from an nf-core/mag run.
 
 ---
 
-## Part 1 — Profile one sample, twice
+## Part 1: Profile One Sample, Twice
 
 Kraken2 with its default confidence, then with the confidence the lecture recommended:
 
@@ -87,7 +86,7 @@ Report the classified fraction with the database and the threshold beside it. A 
 
 ---
 
-## Part 2 — Bracken, and four numbers per sample
+## Part 2: Bracken, And Four Numbers Per Sample
 
 Re-estimate genus abundances for every sample in the cohort:
 
@@ -127,7 +126,7 @@ This sample is the one to investigate before it goes into any statistics, and yo
 
 ---
 
-## Part 3 — Diversity, and the confound that invalidates PERMANOVA
+## Part 3: Diversity, And The Confound That Invalidates PERMANOVA
 
 ```bash
 cat > diversity.R <<'EOF'
@@ -178,7 +177,7 @@ Also read the R² column, not only the p-value: it is the fraction of variation 
 
 ---
 
-## Part 4 — Differential abundance, two ways
+## Part 4: Differential Abundance, Two Ways
 
 The lecture's advice was to pick a method for stated reasons and check that your answer survives a second one. Here are two compositionally aware methods, run on the same filtered table:
 
@@ -233,7 +232,7 @@ One more check before you believe any of them: is the genus in the outlier sampl
 
 ---
 
-## Part 5 — How good are the genomes?
+## Part 5: How Good Are The Genomes?
 
 An nf-core/mag run on this cohort binned its assemblies into metagenome-assembled genomes, and CheckM2 scored each bin. Place them in the MIMAG tiers:
 

@@ -1,7 +1,6 @@
-# Lab 10A — From Amplicon Reads to an ASV Table
+# Week 10 Session 1: From Amplicon Reads to an ASV Table
 
-**Applied Bioinformatics · Week 10, Session 1**
-**Runs alongside the lecture**
+Applied Bioinformatics - Tufts University Department of Biology
 
 > Twenty V4 samples from a two-group study, plus two extraction blanks and a mock community. You will denoise them, name what you find, and then ask what the numbers on your barplot actually are.
 
@@ -9,7 +8,7 @@
 
 ---
 
-## Before you start
+## Before You Start
 
 ```bash
 srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
@@ -20,14 +19,16 @@ hostname                      # must NOT say login-p0x
 When `hostname` shows a compute node, not a login node, continue in that shell:
 
 ```bash
-export COURSE=/cluster/tufts/yzhang85/bioinfo_course/appliedBio
+export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
-export SHARED=/cluster/tufts/bio_appbio/shared/wk10
+export SHARED=$COURSE/shared/wk10
 export AMP=$SHARED/amplicon
 
 mkdir -p $MYWORK/week-10/session-01/logs && cd $MYWORK/week-10/session-01
-export TMPDIR=$SCRATCH/tmp && mkdir -p $TMPDIR
+export TMPDIR=$MYWORK/week-10/session-01/tmp && mkdir -p $TMPDIR
 ```
+
+`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, and `$SHARED` holds this week's staged data, which you read but do not change. QIIME 2 writes large temporary files, so `TMPDIR` points them at a folder of your own rather than the compute node's small `/tmp`.
 
 Load QIIME 2:
 
@@ -46,7 +47,7 @@ Note the `sample_type` column: two samples are blanks and one is the mock commun
 
 ---
 
-## Part 1 — Import, remove primers, and look before you denoise
+## Part 1: Import, Remove Primers, And Look Before You Denoise
 
 ### 1.1 Import
 
@@ -58,7 +59,7 @@ qiime tools import \
   --output-path demux.qza
 ```
 
-### 1.2 Remove the primers
+### 1.2 Remove The Primers
 
 Primer sequence is not biology. Left in place, it distorts the error model that DADA2 learns.
 
@@ -73,7 +74,7 @@ qiime cutadapt trim-paired \
 
 These are the Earth Microbiome Project 515F and 806R primers for V4.
 
-### 1.3 Look at the reads
+### 1.3 Look At The Reads
 
 ```bash
 qiime demux summarize --i-data trimmed.qza --o-visualization trimmed.qzv
@@ -109,7 +110,7 @@ Within that limit, truncate where the median quality starts to fall. With 2 × 2
 
 ---
 
-## Part 2 — Denoise, as a job
+## Part 2: Denoise, As A Job
 
 ```bash
 cat > denoise.sh <<'EOF'
@@ -129,9 +130,9 @@ set -euo pipefail
 : "${TRUNC_R:?set TRUNC_R before submitting}"
 
 module load qiime2
-export COURSE=/cluster/tufts/yzhang85/bioinfo_course/appliedBio
+export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
-export TMPDIR=$SCRATCH/tmp && mkdir -p $TMPDIR
+export TMPDIR=$MYWORK/week-10/session-01/tmp && mkdir -p $TMPDIR
 cd $MYWORK/week-10/session-01
 
 qiime dada2 denoise-paired \
@@ -176,7 +177,7 @@ DADA2 learns an error model from the data, and every run has its own error profi
 
 ---
 
-## Part 3 — Where the reads went
+## Part 3: Where The Reads Went
 
 ```bash
 squeue -j "$(cat dada2_job_id.txt)"
@@ -204,7 +205,7 @@ Note what did not happen: nothing errored. A failed merge produces a perfectly g
 
 ---
 
-## Part 4 — Name the ASVs
+## Part 4: Name The ASVs
 
 ```bash
 qiime feature-classifier classify-sklearn \
@@ -238,7 +239,7 @@ The classifier is trained on SILVA's V4 region without species labels, so the sp
 
 ---
 
-## Part 5 — The blanks, the mock, and the y-axis
+## Part 5: The Blanks, The Mock, And The Y-Axis
 
 Open `barplot.qzv` and set the level to 6 (genus). Then collapse the table to genus and export it, so you can check what you see:
 
@@ -249,7 +250,7 @@ qiime tools export --input-path genus.qza --output-path genus
 biom convert -i genus/feature-table.biom -o genus.tsv --to-tsv
 ```
 
-### 5.1 What is in the blanks?
+### 5.1 What Is In The Blanks?
 
 ```bash
 # reads in the blanks, number of real samples containing the genus, genus
@@ -267,7 +268,7 @@ Expect recognisable reagent genera: *Ralstonia*, *Bradyrhizobium*, *Pseudomonas*
 This is exactly the situation decontam exists for, and exactly where it cannot be certain. If a blank genus is one of your group differences, it needs independent evidence before it means anything. Contamination is a design problem: the blanks are what make the question answerable at all.
 :::
 
-### 5.2 Does the mock look like the mock?
+### 5.2 Does The Mock Look Like The Mock?
 
 ```bash
 awk -F'\t' 'NR==FNR {if (FNR>1) e[$1]=$2; next}
@@ -289,7 +290,7 @@ Expect real distortions of several-fold for some members. Three causes, all from
 None of this is a bug in your pipeline. It is the size of the bias your pipeline has, measured. That is why a mock belongs on every run.
 :::
 
-### 5.3 What is on the y-axis?
+### 5.3 What Is On The Y-Axis?
 
 Take the first real sample, and imagine its most abundant genus quadrupled while nothing else changed at all:
 
