@@ -34,8 +34,11 @@ Load QIIME 2, this exact release: the classifier you will use in Part 4 was trai
 
 ```bash
 module load qiime2/2026.10
+export PYTHONNOUSERSITE=1
 qiime info | head -4
 ```
+
+`PYTHONNOUSERSITE=1` stops Python from loading packages you may have installed yourself with `pip install --user`. A newer copy of one of them can break QIIME 2's command line with a long Python error.
 
 The module also provides `biom`, which you will use at the end. Every QIIME 2 output is either a `.qza` (data) or a `.qzv` (a visualization). To open a `.qzv`, download it through OnDemand (**Files**) and drag it onto [view.qiime2.org](https://view.qiime2.org): nothing is installed, and the file never leaves your computer.
 
@@ -88,7 +91,8 @@ qiime cutadapt trim-paired \
   --p-front-f GTGYCAGCMGCCGCGGTAA \
   --p-front-r GGACTACNVGGGTWTCTAAT \
   --p-discard-untrimmed --p-cores 8 \
-  --o-trimmed-sequences trimmed.qza
+  --o-trimmed-sequences trimmed.qza \
+  --o-stats trim-stats.qza
 ```
 :::
 
@@ -146,6 +150,7 @@ set -euo pipefail
 : "${TRUNC_R:?set TRUNC_R before submitting}"
 
 module load qiime2/2026.10
+export PYTHONNOUSERSITE=1
 export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
 export TMPDIR=$MYWORK/week-10/session-01/tmp && mkdir -p $TMPDIR
@@ -157,9 +162,12 @@ qiime dada2 denoise-paired \
     --p-n-threads ${SLURM_CPUS_PER_TASK} \
     --o-table table.qza \
     --o-representative-sequences rep-seqs.qza \
-    --o-denoising-stats stats.qza
+    --o-denoising-stats stats.qza \
+    --o-base-transition-stats base-transition-stats.qza
 EOF
 ```
+
+Besides the table, the sequences and the statistics, DADA2 writes `base-transition-stats.qza`, a record of the error model it learned from your reads. You will not need it today.
 
 Fill in your two numbers, then submit:
 
