@@ -125,7 +125,7 @@ A quality of 30 means one error in 1,000 bases, and 20 means one in 100. Look fo
 **Question 2.** Do the read counts fall as the mock is diluted? Does the blank have the fewest reads?
 
 ::: Answer
-Not in proportion. The mock was diluted 6,561-fold from D0 to D8, but the read counts differ only a few-fold, from roughly 70,000 to 430,000 read pairs. The blank has almost as many reads as the undiluted mock: about 416,000 read pairs against 427,000.
+Not in proportion. The mock was diluted 6,561-fold from D0 to D8, but the read counts differ only about seven-fold, from about 63,000 read pairs (D7) to 453,000 (D2). The two most diluted samples do have the fewest, but nowhere near 6,561 times fewer. And the blank has almost as many reads as the undiluted mock: about 416,000 read pairs against 427,000.
 
 Before sequencing, every PCR product was diluted to the same concentration and pooled in equal volumes, so each library, the blank included, was given a similar share of the run. So read depth says nothing about how much DNA a sample started with: that is what the `dna_ng_ul` column measured, and Part 5 uses it.
 :::
@@ -236,9 +236,11 @@ awk -F'\t' 'NR>2 {printf "%-12s %7d  merged %5.1f%%  kept %5.1f%%%s\n", $1, $2, 
 **Question 6.** Look at the merged column first. What fraction of input reads survived to the end, and if any sample is flagged, what went wrong?
 
 ::: Answer
-A healthy run keeps roughly 60–80% of input reads through to non-chimeric. A large drop between the denoised and merged columns means the truncation left too little overlap: change `TRUNC_F` and `TRUNC_R` and resubmit, which is the only fix.
+A healthy run keeps roughly 60–80% of input reads through to non-chimeric. With `F = 180, R = 110`, this run merges 78–89% of each sample's reads and keeps 72–86% to the end, so no sample is flagged. The gap between the merged and kept percentages, up to about 11 points, is the reads removed as chimeras.
 
-If the blank or the most diluted samples are flagged while D0 is not, look at the denoised and chimera columns as well as merging: libraries made from very little DNA carry more noise and more chimeras. That is not a truncation problem.
+A large drop between the denoised and merged columns means the truncation left too little overlap: change `TRUNC_F` and `TRUNC_R` and resubmit, which is the only fix.
+
+Here even D7, D8 and the blank keep more than 70%. If, in another run, the blank or the most diluted samples are flagged while D0 is not, look at the denoised and chimera columns as well as merging: libraries made from very little DNA carry more noise and more chimeras. That is not a truncation problem.
 
 Note what did not happen: nothing errored. A failed merge produces a perfectly good-looking ASV table with fewer reads in it, and this table is the only evidence.
 :::
