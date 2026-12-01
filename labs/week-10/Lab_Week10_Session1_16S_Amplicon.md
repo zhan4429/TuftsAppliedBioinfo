@@ -2,7 +2,7 @@
 
 Applied Bioinformatics - Tufts University Department of Biology
 
-> Twenty V4 samples from a two-group study, plus two extraction blanks and a mock community. You will denoise them, name what you find, and then ask what the numbers on your barplot actually are.
+> A ZymoBIOMICS mock community of eight bacteria, diluted threefold eight times, from undiluted (D0) to 1:6,561 (D8), plus an extraction blank. Because you know what every sample should contain, every unexpected read is an error or a contaminant. You will denoise the reads, name what you find, watch contamination take over as the starting DNA falls, and then ask what the numbers on your barplot actually are.
 
 > **Work through Part 1, then submit the denoising job as soon as you have chosen your truncation lengths.** It runs while you answer the questions.
 
@@ -30,10 +30,10 @@ export TMPDIR=$MYWORK/week-10/session-01/tmp && mkdir -p $TMPDIR
 
 `$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, and `$SHARED` holds this week's staged data, which you read but do not change. QIIME 2 writes large temporary files, so `TMPDIR` points them at a folder of your own rather than the compute node's small `/tmp`.
 
-Load QIIME 2:
+Load QIIME 2, this exact release: the classifier you will use in Part 4 was trained with it, and works only with the release it was trained with.
 
 ```bash
-module load qiime2
+module load qiime2/2026.10
 qiime info | head -4
 ```
 
@@ -43,11 +43,13 @@ The module also provides `biom`, which you will use at the end. Every QIIME 2 ou
 head -4 $AMP/metadata.tsv
 ```
 
-Note the `sample_type` column: two samples are blanks and one is the mock community. You will come back to all three.
+Note the columns: `sample_type` (`mock` for D0 to D8, `blank` for the extraction blank), `dilution` (how many times the mock was diluted) and `dna_ng_ul`, the DNA concentration measured before library preparation. You will come back to all three.
+
+The data are real: Karstens et al. (2019, *mSystems* 4:e00290-19), SRA study SRP155048, the V4 region sequenced on an Illumina MiSeq as 2 × 251 bp read pairs. They were downloaded for you in advance with nf-core/fetchngs, the pipeline you used in Week 1, and staged in `$AMP`, so you start directly from the reads.
 
 ---
 
-## Part 1: Import, Remove Primers, And Look Before You Denoise
+## Part 1: Import, Check The Primers, And Look Before You Denoise
 
 ### 1.1 Import
 
@@ -59,9 +61,26 @@ qiime tools import \
   --output-path demux.qza
 ```
 
-### 1.2 Remove The Primers
+### 1.2 Check For Primers Before Removing Them
 
-Primer sequence is not biology. Left in place, it distorts the error model that DADA2 learns.
+Primer sequence is not biology: left in the reads, it distorts the error model that DADA2 learns. But public data are deposited both with and without their primers, so look before you trim. These reads were amplified with the Earth Microbiome Project primers for V4, 515F `GTGYCAGCMGCCGCGGTAA` and 806R `GGACTACNVGGGTWTCTAAT`:
+
+```bash
+# of the first 1,000 forward reads in each sample, how many start with 515F?
+for f in $AMP/fastq/*_R1.fastq.gz; do
+  printf "%-6s " "$(basename $f _R1.fastq.gz)"
+  zcat "$f" | awk 'NR % 4 == 2 && NR <= 4000' | grep -c -E '^GTG[CT]CAGC[AC]GCCGCGGTAA'
+done
+```
+
+The pattern spells out the primer's ambiguous bases: `Y` is C or T, and `M` is A or C.
+
+**Question 1.** How many reads start with the primer? What would `qiime cutadapt trim-paired --p-discard-untrimmed`, which keeps only the reads in which it finds the primer, have done to these data?
+
+::: Answer
+Close to none: these reads were deposited with their primers already removed, by the sequencer's own software, as the paper's methods state. Trimming with `--p-discard-untrimmed` would have discarded nearly every read, and nothing would have errored: you would only have found out when the samples came back almost empty.
+
+So for these data there is nothing to trim, and the next steps use `demux.qza` directly. For reads that do start with their primers, this is the command that removes them:
 
 ```bash
 qiime cutadapt trim-paired \
@@ -71,42 +90,39 @@ qiime cutadapt trim-paired \
   --p-discard-untrimmed --p-cores 8 \
   --o-trimmed-sequences trimmed.qza
 ```
-
-These are the Earth Microbiome Project 515F and 806R primers for V4.
+:::
 
 ### 1.3 Look At The Reads
 
 ```bash
-qiime demux summarize --i-data trimmed.qza --o-visualization trimmed.qzv
-qiime tools export --input-path trimmed.qzv --output-path trimmed_summary
+qiime demux summarize --i-data demux.qza --o-visualization demux.qzv
+qiime tools export --input-path demux.qzv --output-path demux_summary
 
 # reads per sample, fewest first
-awk -F'\t' 'NR>1 {print $2"\t"$1}' trimmed_summary/per-sample-fastq-counts.tsv | sort -n | head -6
+awk -F'\t' 'NR>1 {print $2"\t"$1}' demux_summary/per-sample-fastq-counts.tsv | sort -n | head -6
 ```
 
-Now open `trimmed.qzv` and look at the **Interactive Quality Plot**. It is FastQC's per-base quality panel from Week 2, with one difference: the numbers you read off it go straight into the next command.
+Now open `demux.qzv` and look at the **Interactive Quality Plot**. It is FastQC's per-base quality panel from Week 2, with one difference: the numbers you read off it go straight into the next command.
 
-**Question 1.** Which samples have the fewest reads? Is that a problem?
+**Question 2.** Do the read counts fall as the mock is diluted? Does the blank have the fewest reads?
 
 ::: Answer
-The two blanks should be at or near the bottom, with far fewer reads than any real sample. That is the expected and reassuring result: little template went in, so little came out.
+Not in proportion. The mock was diluted 6,561-fold from D0 to D8, but the read counts differ only a few-fold, from roughly 70,000 to 430,000 read pairs. The blank has almost as many reads as the undiluted mock: about 416,000 read pairs against 427,000.
 
-A blank with as many reads as a real sample would be a finding, and not a good one. It would mean contamination on the scale of a real sample, or a sample swap. A real sample near the blanks' level is a failed library and probably should not be analysed.
+Before sequencing, every PCR product was diluted to the same concentration and pooled in equal volumes, so each library, the blank included, was given a similar share of the run. So read depth says nothing about how much DNA a sample started with: that is what the `dna_ng_ul` column measured, and Part 5 uses it.
 :::
 
-**Question 2.** Pick a forward truncation length `F` and a reverse length `R` from the quality plot. Then check them: what do `F` and `R` have to satisfy for the pairs to merge?
+**Question 3.** Pick a forward truncation length `F` and a reverse length `R` from the quality plot. Then check them: what do `F` and `R` have to satisfy for the pairs to merge?
 
 ::: Answer
 The V4 region between these primers is about 253 bp, and DADA2 needs at least 12 bp of overlap to merge a pair. So:
 
 `F + R − 253 ≥ 12`, plus a margin of 20 or so for length variation, so `F + R` should be at least about 285.
 
-Within that limit, truncate where the median quality starts to fall. With 2 × 250 reads (about 230 bases each once primers are removed), something like `F = 220, R = 180` merges comfortably. Truncating both reads hard because the plot "looks bad" is the classic mistake: the reads stop overlapping, and most of them are lost at merging.
-
-`F` and `R` cannot exceed the trimmed read lengths, or DADA2 discards every read.
+The reads are 251 bases and carry no primer, so neither number can be more than 251. Within those limits, truncate where the median quality starts to fall; reverse reads usually fall first. Something like `F = 230, R = 200` merges comfortably; the authors of this dataset used 230 and 210. Truncating both reads hard because the plot "looks bad" is the classic mistake: the reads stop overlapping, and most of them are lost at merging.
 :::
 
-> **CHECKPOINT 1** — You have `trimmed.qza`, and two truncation lengths written down that you can defend.
+> **CHECKPOINT 1** — You have `demux.qza`, and two truncation lengths written down that you can defend.
 
 ---
 
@@ -129,14 +145,14 @@ set -euo pipefail
 : "${TRUNC_F:?set TRUNC_F before submitting}"
 : "${TRUNC_R:?set TRUNC_R before submitting}"
 
-module load qiime2
+module load qiime2/2026.10
 export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
 export TMPDIR=$MYWORK/week-10/session-01/tmp && mkdir -p $TMPDIR
 cd $MYWORK/week-10/session-01
 
 qiime dada2 denoise-paired \
-    --i-demultiplexed-seqs trimmed.qza \
+    --i-demultiplexed-seqs demux.qza \
     --p-trunc-len-f $TRUNC_F --p-trunc-len-r $TRUNC_R \
     --p-n-threads ${SLURM_CPUS_PER_TASK} \
     --o-table table.qza \
@@ -159,15 +175,15 @@ squeue -j "$DADA2_JOB"
 
 The script refuses to run if either number is empty, so a forgotten value fails immediately instead of after the job has queued.
 
-**Question 3.** Your neighbour read the same quality plot and chose different numbers. Whose reads will merge better, and how could you tell without rerunning?
+**Question 4.** Your neighbour read the same quality plot and chose different numbers. Whose reads will merge better, and how could you tell without rerunning?
 
 ::: Answer
-You can tell from the arithmetic in Question 2. If either pair of numbers leaves less than about 30 bp of overlap, that pair will lose reads at merging. If both leave plenty of overlap, the one that cut more of the low-quality tail will usually keep slightly more reads through denoising.
+You can tell from the arithmetic in Question 3. If either pair of numbers leaves less than about 30 bp of overlap, that pair will lose reads at merging. If both leave plenty of overlap, the one that cut more of the low-quality tail will usually keep slightly more reads through denoising.
 
 The general point: this choice can be checked before you run anything, and should be.
 :::
 
-**Question 4.** Why must samples from different sequencing runs be denoised separately?
+**Question 5.** Why must samples from different sequencing runs be denoised separately?
 
 ::: Answer
 DADA2 learns an error model from the data, and every run has its own error profile. Pooling runs would fit one model to two different error processes, which fits neither well. Denoise each run separately with the same settings, then merge the feature tables.
@@ -191,12 +207,12 @@ qiime tools export --input-path stats.qza --output-path stats
 awk -F'\t' 'NR>2 {printf "%-12s %7d  merged %5.1f%%  kept %5.1f%%%s\n", $1, $2, $7, $9, ($9 < 50 ? "   <-- check" : "")}' stats/stats.tsv
 ```
 
-**Question 5.** Look at the merged column first. What fraction of input reads survived to the end, and if any sample is flagged, what went wrong?
+**Question 6.** Look at the merged column first. What fraction of input reads survived to the end, and if any sample is flagged, what went wrong?
 
 ::: Answer
 A healthy run keeps roughly 60–80% of input reads through to non-chimeric. A large drop between the denoised and merged columns means the truncation left too little overlap: change `TRUNC_F` and `TRUNC_R` and resubmit, which is the only fix.
 
-The blanks may be flagged simply because they have very few reads. That is not a truncation problem.
+If the blank or the most diluted samples are flagged while D0 is not, look at the denoised and chimera columns as well as merging: libraries made from very little DNA carry more noise and more chimeras. That is not a truncation problem.
 
 Note what did not happen: nothing errored. A failed merge produces a perfectly good-looking ASV table with fewer reads in it, and this table is the only evidence.
 :::
@@ -227,7 +243,7 @@ awk -F'\t' 'NR>1 {n++; if ($2 ~ /g__[^;]+/) g++; if ($2 ~ /s__[^;]+/) sp++}
   END {printf "%d ASVs: %.0f%% named to genus, %.0f%% to species\n", n, 100*g/n, 100*sp/n}' taxonomy/taxonomy.tsv
 ```
 
-**Question 6.** Why is the species figure what it is, and why is "named to genus" still generous?
+**Question 7.** Why is the species figure what it is, and why is "named to genus" still generous?
 
 ::: Answer
 The classifier is trained on SILVA's V4 region without species labels, so the species figure is zero by design. Many species share an identical V4 sequence, and SILVA's own standard classifiers now leave species out. Genus is the working limit for 253 bp.
@@ -239,9 +255,9 @@ The classifier is trained on SILVA's V4 region without species labels, so the sp
 
 ---
 
-## Part 5: The Blanks, The Mock, And The Y-Axis
+## Part 5: The Blank, The Mock, And The Dilution Series
 
-Open `barplot.qzv` and set the level to 6 (genus). Then collapse the table to genus and export it, so you can check what you see:
+Open `barplot.qzv`, set the level to 6 (genus), and sort the samples by `dilution`. Then collapse the table to genus and export it, so you can check what you see:
 
 ```bash
 qiime taxa collapse --i-table table.qza --i-taxonomy taxonomy.qza \
@@ -250,68 +266,102 @@ qiime tools export --input-path genus.qza --output-path genus
 biom convert -i genus/feature-table.biom -o genus.tsv --to-tsv
 ```
 
-### 5.1 What Is In The Blanks?
+### 5.1 What Is In The Blank?
 
 ```bash
-# reads in the blanks, number of real samples containing the genus, genus
-awk -F'\t' 'NR==2 {for (i=2;i<=NF;i++) {if ($i ~ /^blank/) b[i]=1; else if ($i ~ /^mock/) m[i]=1}; next}
-  NR>2 {bl=0; n=0
-        for (i=2;i<=NF;i++) {if (i in b) bl+=$i; else if (!(i in m) && $i>0) n++}
-        if (bl>0) {k=split($1, t, ";"); printf "%8d  %3d  %s\n", bl, n, t[k]}}' genus.tsv | sort -k1,1nr | head
+# reads in the blank, how many of the nine mock samples contain the genus, genus
+awk -F'\t' 'NR==2 {for (i=2;i<=NF;i++) if ($i == "blank") b=i; next}
+  NR>2 && $b>0 {n=0; for (i=2;i<=NF;i++) if (i!=b && $i>0) n++
+                k=split($1, t, ";"); printf "%8d  %d of 9  %s\n", $b, n, t[k]}' genus.tsv | sort -k1,1nr | head -12
 ```
 
-**Question 7.** Name the genera in your blanks. Several also appear in real samples. What can you conclude about those genera in the real samples?
+The columns are the genus's reads in the blank, how many of the nine mock samples also contain it, and its name.
+
+**Question 8.** Which genera are in the blank? Sort them into two kinds, members of the mock and genera that are not in the mock at all. How did each kind get there?
 
 ::: Answer
-Expect recognisable reagent genera: *Ralstonia*, *Bradyrhizobium*, *Pseudomonas*, *Sphingomonas* and others from the lecture's list. Where a blank genus also appears in real samples, you cannot yet tell whether it came from the sample or the kit.
+Genera that are not in the mock came from the reagents, the extraction kit and the lab: the blank had no sample in it, so everything in it came from somewhere else. Expect reagent genera like those in the lecture's list.
 
-This is exactly the situation decontam exists for, and exactly where it cannot be certain. If a blank genus is one of your group differences, it needs independent evidence before it means anything. Contamination is a design problem: the blanks are what make the question answerable at all.
+Mock genera in the blank arrived from the samples processed alongside it, by cross-contamination between tubes, wells or barcodes. The authors found five of the eight mock genera in this blank.
+
+In a real study you do not know the true composition, so you cannot sort them this way. A genus in your blanks cannot be called a finding until something independent supports it.
 :::
 
 ### 5.2 Does The Mock Look Like The Mock?
 
+D0 is the undiluted mock. Compare it with the composition Zymo expects:
+
 ```bash
 awk -F'\t' 'NR==FNR {if (FNR>1) e[$1]=$2; next}
-  FNR==2 {for (i=2;i<=NF;i++) if ($i ~ /^mock/) c=i; next}
-  FNR>2 && c {k=split($1, t, ";"); g=t[k]; sub(/^g__/, "", g); o[g]+=$c; tot+=$c}
-  END {for (g in e) printf "%-24s expected %5.1f%%   observed %5.1f%%\n", g, 100*e[g], (tot ? 100*o[g]/tot : 0)}' \
-  $AMP/mock_expected.tsv genus.tsv
+  FNR==2 {for (i=2;i<=NF;i++) if ($i == "D0") c=i; next}
+  FNR>2 {k=split($1, t, ";"); g=t[k]; sub(/^g__/, "", g); tot+=$c
+         for (x in e) if (index(g, x) == 1) o[x]+=$c}
+  END {for (x in e) printf "%-16s expected %5.1f%%   observed %5.1f%%\n", x, 100*e[x], 100*o[x]/tot}' \
+  $AMP/mock_expected.tsv genus.tsv | sort
 ```
 
-**Question 8.** The mock contains known organisms at known ratios. Where does your observed composition differ from the expected, and what could cause it?
+Each expected name matches the start of the classifier's name, so `Escherichia` also counts SILVA's `Escherichia-Shigella`.
+
+**Question 9.** Where does D0 differ from the expected composition, and what could cause it?
 
 ::: Answer
-Expect real distortions of several-fold for some members. Three causes, all from the lecture:
+Expect distortions of up to a few-fold for some members. Zymo's expected values already account for 16S copy number, so the differences come from the workflow:
 
-- **16S copy number** varies between genomes, so equal numbers of cells give unequal numbers of 16S molecules
-- **Primer mismatch** amplifies some taxa more efficiently than others
-- **Extraction bias**: some cell walls break more easily than others
+- **Extraction bias**: the mock holds three easy-to-lyse Gram-negative and five tough-to-lyse Gram-positive bacteria, and cells that break less easily are under-represented
+- **PCR and primer bias**: some sequences amplify more efficiently than others
+- **Naming limits**: *Escherichia* and *Salmonella* have very similar V4 sequences, so the classifier may file reads from both under one name and leave the other near zero
 
-None of this is a bug in your pipeline. It is the size of the bias your pipeline has, measured. That is why a mock belongs on every run.
+None of this is a bug in your pipeline. It is the size of the bias your workflow has, measured. That is why a mock belongs on every run.
 :::
 
-### 5.3 What Is On The Y-Axis?
+### 5.3 Watch The Contamination Grow
 
-Take the first real sample, and imagine its most abundant genus quadrupled while nothing else changed at all:
+Each sample from D1 on was diluted threefold from the one before, so D8 started with 6,561 times less mock DNA than D0. What share of each sample's reads comes from genera outside the mock?
 
 ```bash
-awk -F'\t' 'NR==2 {for (i=2;i<=NF;i++) if ($i !~ /^(blank|mock)/) {c=i; name=$i; break}; next}
+echo "sample  dilution  DNA(ng/uL)  reads outside the mock"
+awk -F'\t' 'FILENAME == ARGV[1] {if (FNR>1) e[$1]=1; next}
+  FILENAME == ARGV[2] {if (FNR>1) {dil[$1]=$3; dna[$1]=$4}; next}
+  FNR==2 {for (i=2;i<=NF;i++) id[i]=$i; n=NF; next}
+  FNR>2 {k=split($1, t, ";"); g=t[k]; sub(/^g__/, "", g); m=0
+         for (x in e) if (index(g, x) == 1) m=1
+         for (i=2;i<=n;i++) {tot[i]+=$i; if (!m) out[i]+=$i}}
+  END {for (i=2;i<=n;i++) printf "%-6s  %8s  %10s  %6.2f%%\n", id[i], dil[id[i]], dna[id[i]], 100*out[i]/tot[i]}' \
+  $AMP/mock_expected.tsv $AMP/metadata.tsv genus.tsv
+```
+
+**Question 10.** How does that share change down the series, and why? What does it mean for real samples that start with little DNA?
+
+::: Answer
+It stays small for the first dilutions, then climbs steeply: the authors found contaminants above 1% of reads particularly in D7 and D8. Contaminating DNA enters every sample in roughly the same amount, from the kit and the reagents, while the mock's own DNA shrinks threefold at every step. So the contaminants' share grows as the real DNA falls, and the blank is where the series ends.
+
+Read counts cannot show this, because every library was pooled at the same concentration; only the shares and the starting DNA can. That inverse relationship between a genus's share and the starting DNA is exactly what decontam's frequency method tests. NanoDrop readings this low are imprecise, which is why D8 can read slightly higher than D7.
+
+Real low-biomass samples, such as urine, skin, air or tissue, sit at the D7 and D8 end. Without blanks, you would read their contaminants as their microbiome. "Outside the mock" also includes reads the classifier could not name, which are mostly noise.
+:::
+
+### 5.4 What Is On The Y-Axis?
+
+Take D0, and imagine its most abundant genus quadrupled while nothing else changed at all:
+
+```bash
+awk -F'\t' 'NR==2 {for (i=2;i<=NF;i++) if ($i == "D0") c=i; next}
   NR>2 {k=split($1, t, ";"); g[NR]=t[k]; x[NR]=$c; tot+=$c; if ($c>max) {max=$c; top=NR}}
-  END {printf "%s: share of reads, before and after its top genus quadruples\n", name
+  END {print "D0: share of reads, before and after its top genus quadruples"
        nt = tot + 3*max
        for (r in x) if (x[r] >= 0.03*tot)
          printf "  %-26s %5.1f%%  ->  %5.1f%%\n", g[r], 100*x[r]/tot, 100*(r==top ? 4*x[r] : x[r])/nt}' genus.tsv
 ```
 
-**Question 9.** Only one genus changed. What happened to every other genus's share, and what does that mean for a barplot that seems to show a genus "decreasing"?
+**Question 11.** Only one genus changed. What happened to every other genus's share, and what does that mean for a barplot that seems to show a genus "decreasing"?
 
 ::: Answer
 Every other genus's share fell, though their counts did not change at all. Everything on the barplot sums to one, so one real increase produces an apparent decrease in everything else.
 
-So a genus that looks lower in one group may have decreased, or something else may have increased, and sequencing alone cannot tell you which. That is the compositional problem from the lecture, and it is why the statistics in Session 2 use methods built for it.
+So a genus that looks lower in one sample than another may have decreased, or something else may have increased, and sequencing alone cannot tell you which. The same happens down the dilution series: the mock genera's shares fall not because the mock changed, but because contaminants take up more of the total. That is the compositional problem from the lecture, and it is why the statistics in Session 2 use methods built for it.
 :::
 
-> **CHECKPOINT 5** — Everyone can say what their blanks contain, how far the mock is off, and what is on the y-axis.
+> **CHECKPOINT 5** — Everyone can say what their blank contains, how far the mock is off, how the contamination grows down the series, and what is on the y-axis.
 
 ---
 
@@ -320,15 +370,16 @@ So a genus that looks lower in one group may have decreased, or something else m
 | Task | Command |
 |---|---|
 | Import paired reads | `qiime tools import --type 'SampleData[PairedEndSequencesWithQuality]'` |
-| Remove primers | `qiime cutadapt trim-paired --p-discard-untrimmed` |
+| Check for primers | count reads that start with the primer; trim with `qiime cutadapt trim-paired` only if they are there |
 | Choose truncation | `qiime demux summarize`, then F + R − 253 ≥ 12 plus a margin |
 | Denoise | `qiime dada2 denoise-paired`, as a batch job |
 | Check where reads went | export `stats.qza`; read the merged column first |
 | Name and plot | `qiime feature-classifier classify-sklearn`, `qiime taxa barplot` |
 | Get a plain table | `qiime taxa collapse`, export, `biom convert --to-tsv` |
 
-**Three things to carry forward:**
+**Four things to carry forward:**
 
 1. Truncation length is the decision that matters, and it can be checked with arithmetic before you run anything.
-2. A blank you sequenced is evidence. A genus in your blanks cannot be a finding until something independent supports it.
-3. Everything on a barplot sums to one. One genus increasing makes every other genus look as if it decreased.
+2. Look at what your reads contain before you trim them. These were deposited without their primers, and trimming would have discarded nearly every read without an error.
+3. Contaminating DNA arrives in roughly the same amount in every sample, so its share grows as the sample's own DNA falls. A genus in your blanks cannot be a finding until something independent supports it.
+4. Everything on a barplot sums to one. One genus increasing makes every other genus look as if it decreased.
