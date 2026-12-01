@@ -106,7 +106,21 @@ qiime tools export --input-path demux.qzv --output-path demux_summary
 awk -F'\t' 'NR>1 {print $2"\t"$1}' demux_summary/per-sample-fastq-counts.tsv | sort -n | head -6
 ```
 
-Now open `demux.qzv` and look at the **Interactive Quality Plot**. It is FastQC's per-base quality panel from Week 2, with one difference: the numbers you read off it go straight into the next command.
+Now open `demux.qzv` and look at the **Interactive Quality Plot**: download the file through OnDemand (**Files**) and drag it onto [view.qiime2.org](https://view.qiime2.org). It is FastQC's per-base quality panel from Week 2, with one difference: the numbers you read off it go straight into the next command.
+
+The same numbers are in the exported summary, so you can read them as a table too. Every tenth base, this prints the median quality and the lower quartile, the 25th percentile:
+
+```bash
+for dir in forward reverse; do
+  echo "== $dir   base: median / lower quartile"
+  awk -F'\t' '$1 == "50%" {for (i = 2; i <= NF; i++) m[i] = $i}
+              $1 == "25%" {for (i = 2; i <= NF; i++) q[i] = $i; n = NF}
+              END {for (i = 2; i <= n; i += 10) printf "%d: %s / %s\n", i - 1, m[i], q[i]}' \
+    demux_summary/${dir}-seven-number-summaries.tsv
+done
+```
+
+A quality of 30 means one error in 1,000 bases, and 20 means one in 100. Look for where the median falls and stays down, not for a brief dip: the first few bases of amplicon reads are often lower, because every read starts with almost the same sequence, which is hard for the sequencer to call.
 
 **Question 2.** Do the read counts fall as the mock is diluted? Does the blank have the fewest reads?
 
@@ -123,7 +137,11 @@ The V4 region between these primers is about 253 bp, and DADA2 needs at least 12
 
 `F + R − 253 ≥ 12`, plus a margin of 20 or so for length variation, so `F + R` should be at least about 285.
 
-The reads are 251 bases and carry no primer, so neither number can be more than 251. Within those limits, truncate where the median quality starts to fall; reverse reads usually fall first. Something like `F = 230, R = 200` merges comfortably; the authors of this dataset used 230 and 210. Truncating both reads hard because the plot "looks bad" is the classic mistake: the reads stop overlapping, and most of them are lost at merging.
+The reads are 251 bases and carry no primer, so neither number can be more than 251. Within those limits, truncate where the median quality falls and stays down.
+
+In these data the forward reads keep a median quality of 30 to about base 180, but the reverse reads only to about base 110: a run with poor reverse reads, common on older MiSeq runs. Truncating at those points gives `F = 180, R = 110`, and 180 + 110 = 290 just clears 285, leaving about 37 bases of overlap. That is a sound choice. Keeping more of the reverse read, as the authors of this dataset did with 230 and 210, also works: DADA2's error model and read filtering cope with lower quality, but not with pairs that do not overlap.
+
+Truncating both reads hard because the plot "looks bad" is the classic mistake: the reads stop overlapping, and most of them are lost at merging. Part 3 shows whether your choice worked: a low merged percentage means too little overlap.
 :::
 
 > **CHECKPOINT 1** — You have `demux.qza`, and two truncation lengths written down that you can defend.
