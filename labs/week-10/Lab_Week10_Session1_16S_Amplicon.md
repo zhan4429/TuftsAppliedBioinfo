@@ -83,6 +83,8 @@ The pattern spells out the primer's ambiguous bases: `Y` is C or T, and `M` is A
 ::: Answer
 Close to none: these reads were deposited with their primers already removed, by the sequencer's own software, as the paper's methods state. Trimming with `--p-discard-untrimmed` would have discarded nearly every read, and nothing would have errored: you would only have found out when the samples came back almost empty.
 
+In this lab's test run, none of the first 1,000 forward reads in any sample started with 515F, and cutadapt with `--p-discard-untrimmed` kept between 0 and 9 read pairs per sample, out of 62,505 to 453,139.
+
 So for these data there is nothing to trim, and the next steps use `demux.qza` directly. For reads that do start with their primers, this is the command that removes them:
 
 ```bash
@@ -139,7 +141,9 @@ The V4 region between these primers is about 253 bp, and DADA2 needs at least 12
 
 The reads are 251 bases and carry no primer, so neither number can be more than 251. Within those limits, truncate where the median quality falls and stays down.
 
-In these data the forward reads keep a median quality of 30 to about base 180, but the reverse reads only to about base 110: a run with poor reverse reads, common on older MiSeq runs. Truncating at those points gives `F = 180, R = 110`, and 180 + 110 = 290 just clears 285, leaving about 37 bases of overlap. That is a sound choice. Keeping more of the reverse read, as the authors of this dataset did with 230 and 210, also works: DADA2's error model and read filtering cope with lower quality, but not with pairs that do not overlap.
+In these data the forward median stays at 30 or above to about base 225, and the reverse median to about base 195, apart from brief dips at bases 151 and 171; as usual, the reverse reads fall first. Truncating there, for example `F = 220, R = 190`, leaves plenty of overlap (220 + 190 = 410) and is close to the 230 and 210 the authors of this dataset used.
+
+Shorter also works, as long as `F + R` stays above about 285. This lab's test run used `F = 180, R = 110` (290, about 37 bases of overlap), and 78–89% of each sample's reads merged (Part 3). Truncation does not change what you end up with: a merged pair always spans the whole amplicon of about 253 bases. It only decides how much the two reads overlap, and how many low-quality tail bases DADA2's quality filter has to judge.
 
 Truncating both reads hard because the plot "looks bad" is the classic mistake: the reads stop overlapping, and most of them are lost at merging. Part 3 shows whether your choice worked: a low merged percentage means too little overlap.
 :::
@@ -274,7 +278,7 @@ awk -F'\t' 'NR>1 {n++; if ($2 ~ /g__[^;]+/) g++; if ($2 ~ /s__[^;]+/) sp++}
 **Question 7.** Why is the species figure what it is, and why is "named to genus" still generous?
 
 ::: Answer
-The classifier is trained on SILVA's V4 region without species labels, so the species figure is zero by design. Many species share an identical V4 sequence, and SILVA's own standard classifiers now leave species out. Genus is the working limit for 253 bp.
+The classifier is trained on SILVA's V4 region without species labels, so the species figure is zero by design. Many species share an identical V4 sequence, and SILVA's own standard classifiers now leave species out. Genus is the working limit for 253 bp. In this lab's test run, 84% of 2,283 ASVs were named to genus and none to species. That is also a lot of ASVs for a mock of eight species: most of them must come from somewhere other than the mock, which is Part 5's subject.
 
 "Named to genus" is generous because some genus labels are placeholders, such as `g__uncultured`, which name a database entry rather than an organism. Unassigned and placeholder names are honest results about the reference database. Draw your figures at genus level.
 :::
@@ -297,88 +301,106 @@ biom convert -i genus/feature-table.biom -o genus.tsv --to-tsv
 ### 5.1 What Is In The Blank?
 
 ```bash
-# reads in the blank, how many of the nine mock samples contain the genus, genus
-awk -F'\t' 'NR==2 {for (i=2;i<=NF;i++) if ($i == "blank") b=i; next}
+# reads in the blank, how many of the nine mock samples contain the taxon, taxon
+awk -F'\t' 'function name(s,  n, t, j, x) {n = split(s, t, ";"); for (j = n; j > 1 && t[j] ~ /^[a-z]*__$/; j--); x = t[j]; sub(/^[a-z]+__/, "", x); return (j < n ? x " (genus unresolved)" : x)}
+  NR==2 {for (i=2;i<=NF;i++) if ($i == "blank") b=i; next}
   NR>2 && $b>0 {n=0; for (i=2;i<=NF;i++) if (i!=b && $i>0) n++
-                k=split($1, t, ";"); printf "%8d  %d of 9  %s\n", $b, n, t[k]}' genus.tsv | sort -k1,1nr | head -12
+                printf "%8d  %d of 9  %s\n", $b, n, name($1)}' genus.tsv | sort -k1,1nr | sed -n '1,12p'
 ```
 
-The columns are the genus's reads in the blank, how many of the nine mock samples also contain it, and its name.
+The columns are the taxon's reads in the blank, how many of the nine mock samples (D0 to D8) also contain it, and its name. When the classifier could not name a genus, the taxon is labelled by the deepest rank it could name, such as "Enterobacteriaceae (genus unresolved)".
 
-**Question 8.** Which genera are in the blank? Sort them into two kinds, members of the mock and genera that are not in the mock at all. How did each kind get there?
+**Question 8.** Which taxa dominate the blank, and what kind of organisms are they? Where could their DNA have come from, given that the blank never held a sample? What does the second column add?
 
 ::: Answer
-Genera that are not in the mock came from the reagents, the extraction kit and the lab: the blank had no sample in it, so everything in it came from somewhere else. Expect reagent genera like those in the lecture's list.
+In this lab's test run, the top of the blank is not the reagent bacteria you might expect. It is human gut bacteria: *Bacteroides*, *Faecalibacterium*, *Blautia*, *Roseburia*, *Agathobacter* and groups of Prevotellaceae and Lachnospiraceae. These are strict anaerobes that cannot grow in a reagent bottle, so their DNA most likely came from other samples, probably stool, handled or sequenced alongside this experiment: cross-contamination between wells, tubes or barcodes. `Incertae_Sedis`, Latin for "of uncertain placement", is a placeholder like `uncultured` (Question 7), not a genus.
 
-Mock genera in the blank arrived from the samples processed alongside it, by cross-contamination between tubes, wells or barcodes. The authors found five of the eight mock genera in this blank.
+The second column shows that the same taxa are in 7 to 9 of the 9 mock samples too: contamination did not enter the blank alone, it entered almost every sample. Section 5.3 measures how much it matters. One taxon could be either kind: Lactobacillaceae (genus unresolved) is the family of the mock's *L. fermentum*, but also of gut lactobacilli.
 
-In a real study you do not know the true composition, so you cannot sort them this way. A genus in your blanks cannot be called a finding until something independent supports it.
+So contamination comes from other samples as well as from reagents, and a list of known reagent genera is a starting point, not a checklist. In a real study you do not know the true composition, so you cannot sort taxa this way: a taxon in your blanks cannot be called a finding until something independent supports it.
 :::
 
 ### 5.2 Does The Mock Look Like The Mock?
 
-D0 is the undiluted mock. Compare it with the composition Zymo expects:
+D0 is the undiluted mock. List what it is made of, then the eight species Zymo put in it, with the share of 16S copies each should contribute:
 
 ```bash
-awk -F'\t' 'NR==FNR {if (FNR>1) e[$1]=$2; next}
-  FNR==2 {for (i=2;i<=NF;i++) if ($i == "D0") c=i; next}
-  FNR>2 {k=split($1, t, ";"); g=t[k]; sub(/^g__/, "", g); tot+=$c
-         for (x in e) if (index(g, x) == 1) o[x]+=$c}
-  END {for (x in e) printf "%-16s expected %5.1f%%   observed %5.1f%%\n", x, 100*e[x], 100*o[x]/tot}' \
-  $AMP/mock_expected.tsv genus.tsv | sort
+# what D0, the undiluted mock, is made of: every taxon with at least 0.5% of its reads
+awk -F'\t' 'function name(s,  n, t, j, x) {n = split(s, t, ";"); for (j = n; j > 1 && t[j] ~ /^[a-z]*__$/; j--); x = t[j]; sub(/^[a-z]+__/, "", x); return (j < n ? x " (genus unresolved)" : x)}
+  NR==2 {for (i=2;i<=NF;i++) if ($i == "D0") c=i; next}
+  NR>2 {tot += $c; v[name($1)] += $c}
+  END {for (x in v) if (v[x] >= 0.005*tot) printf "%6.1f%%  %s\n", 100*v[x]/tot, x}' genus.tsv | sort -rn
+
+awk -F'\t' 'NR==1 {printf "%-32s %8s  %s\n", "species", "expected", "family"; next}
+  {printf "%-32s %7.1f%%  %s\n", $1, 100*$2, $3}' $AMP/mock_expected.tsv
 ```
 
-Each expected name matches the start of the classifier's name, so `Escherichia` also counts SILVA's `Escherichia-Shigella`.
+The classifier names a genus only when it is confident; otherwise it stops at the deepest rank it can name. SILVA 138.2 also uses some names you may not know: *Lactobacillus fermentum* is now *Limosilactobacillus fermentum*, and the phyla Firmicutes and Proteobacteria are now Bacillota and Pseudomonadota.
 
-**Question 9.** Where does D0 differ from the expected composition, and what could cause it?
+**Question 9.** Match each line of D0's list to a species in the mock. Which members are over-represented, which under-represented, and what could cause it?
 
 ::: Answer
-Expect distortions of up to a few-fold for some members. Zymo's expected values already account for 16S copy number, so the differences come from the workflow:
+Together, D0's lines account for almost all of its reads, so the undiluted mock is nearly pure mock. Matched to the species (from one run of this lab):
 
-- **Extraction bias**: the mock holds three easy-to-lyse Gram-negative and five tough-to-lyse Gram-positive bacteria, and cells that break less easily are under-represented
-- **PCR and primer bias**: some sequences amplify more efficiently than others
-- **Naming limits**: *Escherichia* and *Salmonella* have very similar V4 sequences, so the classifier may file reads from both under one name and leave the other near zero
+| D0's taxon | Share | Mock member | Expected |
+|---|---|---|---|
+| *Escherichia-Shigella* and Enterobacteriaceae (genus unresolved) | 26.1% + 25.3% | *E. coli* and *S. enterica* | 20.5% together |
+| *Limosilactobacillus* | 24.4% | *L. fermentum* | 18.4% |
+| *Pseudomonas* | 9.6% | *P. aeruginosa* | 4.2% |
+| Bacillaceae (genus unresolved) | 6.3% | *B. subtilis* | 17.4% |
+| *Listeria* | 4.6% | *L. monocytogenes* | 14.1% |
+| Lactobacillales (genus unresolved) | 2.5% | most likely *E. faecalis* | 9.9% |
+| *Staphylococcus* | 1.2% | *S. aureus* | 15.5% |
+
+Two things are going on.
+
+- **Naming limits.** *Escherichia* and *Salmonella* have nearly identical V4 sequences, so the classifier names some reads *Escherichia-Shigella* and stops at the family for the rest; *Bacillus* and *Enterococcus* reads stop at the family or the order the same way. A classifier that stops early is being honest about what a short V4 sequence can tell apart.
+- **Real bias.** Zymo's expected values already account for 16S copy number, so the remaining differences come from the workflow. The Gram-negative members, *E. coli*, *Salmonella* and *Pseudomonas*, are over-represented about 2.5-fold. Four of the five tough-walled Gram-positive members are under-represented, *Staphylococcus* more than tenfold, because their cells break open less easily during extraction; PCR and primer bias add to it. *L. fermentum* is the exception.
 
 None of this is a bug in your pipeline. It is the size of the bias your workflow has, measured. That is why a mock belongs on every run.
 :::
 
 ### 5.3 Watch The Contamination Grow
 
-Each sample from D1 on was diluted threefold from the one before, so D8 started with 6,561 times less mock DNA than D0. What share of each sample's reads comes from genera outside the mock?
+Each sample from D1 on was diluted threefold from the one before, so D8 started with 6,561 times less mock DNA than D0. What share of each sample's reads comes from outside the mock? Here the undiluted mock defines the mock: every taxon that makes up at least 0.5% of D0 counts as mock, and everything else is outside it.
 
 ```bash
 echo "sample  dilution  DNA(ng/uL)  reads outside the mock"
-awk -F'\t' 'FILENAME == ARGV[1] {if (FNR>1) e[$1]=1; next}
-  FILENAME == ARGV[2] {if (FNR>1) {dil[$1]=$3; dna[$1]=$4}; next}
-  FNR==2 {for (i=2;i<=NF;i++) id[i]=$i; n=NF; next}
-  FNR>2 {k=split($1, t, ";"); g=t[k]; sub(/^g__/, "", g); m=0
-         for (x in e) if (index(g, x) == 1) m=1
-         for (i=2;i<=n;i++) {tot[i]+=$i; if (!m) out[i]+=$i}}
+awk -F'\t' 'FNR==1 {f++}
+  f==1 {if (FNR>1) {dil[$1]=$3; dna[$1]=$4}; next}
+  f==2 && FNR==2 {for (i=2;i<=NF;i++) if ($i == "D0") c=i; next}
+  f==2 && FNR>2 {d0[FNR]=$c; t0+=$c; next}
+  f==3 && FNR==2 {for (i=2;i<=NF;i++) id[i]=$i; n=NF; next}
+  f==3 && FNR>2 {mock = (d0[FNR] >= 0.005*t0)
+                 for (i=2;i<=n;i++) {tot[i]+=$i; if (!mock) out[i]+=$i}}
   END {for (i=2;i<=n;i++) printf "%-6s  %8s  %10s  %6.2f%%\n", id[i], dil[id[i]], dna[id[i]], 100*out[i]/tot[i]}' \
-  $AMP/mock_expected.tsv $AMP/metadata.tsv genus.tsv
+  $AMP/metadata.tsv genus.tsv genus.tsv
 ```
 
 **Question 10.** How does that share change down the series, and why? What does it mean for real samples that start with little DNA?
 
 ::: Answer
-It stays small for the first dilutions, then climbs steeply: the authors found contaminants above 1% of reads particularly in D7 and D8. Contaminating DNA enters every sample in roughly the same amount, from the kit and the reagents, while the mock's own DNA shrinks threefold at every step. So the contaminants' share grows as the real DNA falls, and the blank is where the series ends.
+It climbs steadily down the series. In this lab's test run, taxa outside the mock made up 0.1% of D0, 2.3% of D2, 12.8% of D4, 29% of D5, 55–64% of D6 and D7, 81% of D8 and 98% of the blank. Until it dominates, each threefold dilution raises it two- to four-fold.
+
+Contaminating DNA enters each sample in roughly the same small amount, while the mock's own DNA shrinks threefold at every step. So the contaminants' share grows as the real DNA falls, and the blank, with no sample DNA at all, is where the series ends. The amount is only roughly the same, because cross-contamination depends on what was handled nearby, which is why D6 can come out higher than D7.
 
 Read counts cannot show this, because every library was pooled at the same concentration; only the shares and the starting DNA can. That inverse relationship between a genus's share and the starting DNA is exactly what decontam's frequency method tests. NanoDrop readings this low are imprecise, which is why D8 can read slightly higher than D7.
 
-Real low-biomass samples, such as urine, skin, air or tissue, sit at the D7 and D8 end. Without blanks, you would read their contaminants as their microbiome. "Outside the mock" also includes reads the classifier could not name, which are mostly noise.
+Real low-biomass samples, such as urine, skin, air or tissue, sit at the D7 and D8 end. Without blanks, you would read their contaminants as their microbiome. Defining the mock by D0 avoids name matching, but it is not perfect: a contaminant from the same genus as a mock member counts as mock, and a mock member too rare in D0 to reach 0.5% counts as outside it.
 :::
 
 ### 5.4 What Is On The Y-Axis?
 
-Take D0, and imagine its most abundant genus quadrupled while nothing else changed at all:
+Take D0, and imagine its most abundant taxon quadrupled while nothing else changed at all:
 
 ```bash
-awk -F'\t' 'NR==2 {for (i=2;i<=NF;i++) if ($i == "D0") c=i; next}
-  NR>2 {k=split($1, t, ";"); g[NR]=t[k]; x[NR]=$c; tot+=$c; if ($c>max) {max=$c; top=NR}}
-  END {print "D0: share of reads, before and after its top genus quadruples"
+awk -F'\t' 'function name(s,  n, t, j, x) {n = split(s, t, ";"); for (j = n; j > 1 && t[j] ~ /^[a-z]*__$/; j--); x = t[j]; sub(/^[a-z]+__/, "", x); return (j < n ? x " (genus unresolved)" : x)}
+  NR==2 {for (i=2;i<=NF;i++) if ($i == "D0") c=i; next}
+  NR>2 {g[NR]=name($1); x[NR]=$c; tot+=$c; if ($c>max) {max=$c; top=NR}}
+  END {print "D0: share of reads, before and after its top taxon quadruples"
        nt = tot + 3*max
        for (r in x) if (x[r] >= 0.03*tot)
-         printf "  %-26s %5.1f%%  ->  %5.1f%%\n", g[r], 100*x[r]/tot, 100*(r==top ? 4*x[r] : x[r])/nt}' genus.tsv
+         printf "  %-40s %5.1f%%  ->  %5.1f%%\n", g[r], 100*x[r]/tot, 100*(r==top ? 4*x[r] : x[r])/nt}' genus.tsv
 ```
 
 **Question 11.** Only one genus changed. What happened to every other genus's share, and what does that mean for a barplot that seems to show a genus "decreasing"?
