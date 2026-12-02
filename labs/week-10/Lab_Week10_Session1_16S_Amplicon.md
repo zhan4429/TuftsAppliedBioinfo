@@ -122,7 +122,7 @@ for dir in forward reverse; do
 done
 ```
 
-A quality of 30 means one error in 1,000 bases, and 20 means one in 100. Look for where the median falls and stays down, not for a brief dip: the first few bases of amplicon reads are often lower, because every read starts with almost the same sequence, which is hard for the sequencer to call.
+The quality summary is drawn from 10,000 reads chosen at random, so a few values may differ by a point from a neighbour's, or from your own next run. A quality of 30 means one error in 1,000 bases, and 20 means one in 100. Look for where the median falls and stays down, not for a brief dip: the first few bases of amplicon reads are often lower, because every read starts with almost the same sequence, which is hard for the sequencer to call.
 
 **Question 2.** Do the read counts fall as the mock is diluted? Does the blank have the fewest reads?
 

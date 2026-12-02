@@ -1,16 +1,16 @@
-# Week 10 Session 2: Shotgun Profiles, Community Statistics, and MAG Quality
+# Week 10 Session 2: Shotgun Profiles and Genomes with nf-core Pipelines
 
 Applied Bioinformatics - Tufts University Department of Biology
 
-> You will profile one shotgun sample yourself, twice, and see what a single parameter does to the species list. Then you will take the whole cohort through Bracken, diversity statistics and differential abundance, and finish by judging the genomes an assembly pipeline recovered from it.
+> You will run two nf-core pipelines from Open OnDemand: nf-core/taxprofiler, to find out who is in six stool metagenomes, and nf-core/mag, to recover genomes from two of them. In class you prepare the inputs and launch both runs. After class you read what they produced, then look at the same results for the whole cohort.
 
 ---
 
 ## Before You Start
 
 ```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
-  --mem=32G --time=03:00:00 --pty bash
+srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 \
+  --mem=8G --time=03:00:00 --pty bash
 hostname
 ```
 
@@ -21,52 +21,211 @@ export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
 export SHARED=$COURSE/shared/wk10
 export D=$SHARED/shotgun
-export DB=$SHARED/k2_standard_08gb
+export W=$MYWORK/week-10/session-02
 
-mkdir -p $MYWORK/week-10/session-02/bracken && cd $MYWORK/week-10/session-02
-
-module load kraken2 bracken r
-module list
-# the R scripts below need four packages; each should print TRUE
-Rscript -e 'for (p in c("vegan", "ALDEx2", "ANCOMBC", "TreeSummarizedExperiment")) cat(p, requireNamespace(p, quietly = TRUE), "\n")'
+mkdir -p $W && cd $W
 ls $D
 ```
 
-`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, and `$SHARED` holds this week's staged data, which you read but do not change. You will find one sample's reads (`s01_R1`, `s01_R2`, already host-removed), Kraken2 reports for the whole cohort (made with `--confidence 0.1`), the cohort's `metadata.tsv`, and a CheckM2 report from an nf-core/mag run.
+`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, and `$SHARED` holds this week's staged data, which you read but do not change. `$W` is today's working directory.
+
+The data are 55 stool metagenomes, 27 from people with colorectal cancer and 28 controls, recruited at four clinical sites (Hannigan et al. 2018, *mBio*, PMID 30459201). They were sequenced as 2 × 125 bp Illumina reads and downloaded for you in advance with nf-core/fetchngs. In `$D` you will find:
+
+- `reads/`: each sample's two read files, from `s01_R1.fastq.gz` to `s55_R2.fastq.gz`
+- `metadata.tsv`: each sample's group (`CRC` or `control`) and recruitment site
+- `cohort/`: the results of the same two pipelines run on all 55 samples, for Parts 5 and 6
+
+You will launch the pipelines from Open OnDemand apps. Each app turns a pipeline's parameters into a form and submits the run as a job for you. Use the shell only to write the input files and, after class, to read the results.
 
 ---
 
-## Part 1: Profile One Sample, Twice
+## Part 1: Prepare The Inputs
 
-Kraken2 with its default confidence, then with the confidence the lecture recommended:
+An nf-core pipeline reads its samples from a samplesheet: a CSV file with one row per sample. nf-core/taxprofiler also reads a second sheet listing the databases to profile against, and with which settings.
+
+### 1.1 The taxprofiler Samplesheet
 
 ```bash
-for c in 0 0.1; do
-  kraken2 --db $DB --paired --threads 8 --memory-mapping \
-    --confidence $c --report s01_c$c.kreport --output /dev/null \
-    $D/s01_R1.fastq.gz $D/s01_R2.fastq.gz 2> s01_c$c.log
+printf "sample,run_accession,instrument_platform,fastq_1,fastq_2,fasta\n" > samplesheet.csv
+for s in s01 s02 s03 s04 s05 s06; do
+  printf "%s,%s,ILLUMINA,%s,%s,\n" $s $s $D/reads/${s}_R1.fastq.gz $D/reads/${s}_R2.fastq.gz >> samplesheet.csv
 done
+cat samplesheet.csv
 ```
 
-`--output /dev/null` discards the per-read assignments, which are enormous and rarely needed. The report is what you keep.
+`run_accession` names the sequencing run; each sample here has one run, so it repeats the sample name. The empty `fasta` column is for samples supplied as assembled sequences instead of reads.
+
+### 1.2 The Database Sheet
 
 ```bash
-for c in 0 0.1; do
+cat > databases.csv <<EOF
+tool,db_name,db_params,db_type,db_path
+kraken2,conf0,--confidence 0,short,$SHARED/k2_standard_08gb
+kraken2,conf01,--confidence 0.1,short,$SHARED/k2_standard_08gb
+bracken,genus,--confidence 0.1;-r 100 -l G,short,$SHARED/k2_standard_08gb
+EOF
+cat databases.csv
+```
+
+Each row is one profiling run, all against the same Kraken2 Standard-8 database:
+
+- `conf0`: Kraken2 at confidence 0, its default
+- `conf01`: Kraken2 at confidence 0.1, which requires part of each read's k-mers to agree with its assignment
+- `genus`: Kraken2 at confidence 0.1 again, then Bracken, which re-estimates abundance at genus level (`-l G`). Options before the `;` go to Kraken2 and options after it to Bracken.
+
+`-r` is the read length Bracken's files were built for. These reads are 125 bp, and the database has Bracken files for 100 and 150 bp but not 125, so use the closest length that is not longer than the reads: `-r 100`. Listing one database under three names lets a single pipeline run compare the settings side by side.
+
+### 1.3 The mag Samplesheet
+
+```bash
+printf "sample,group,short_reads_1,short_reads_2,long_reads,short_reads_platform\n" > mag_samplesheet.csv
+for s in s01 s02; do
+  printf "%s,0,%s,%s,,ILLUMINA\n" $s $D/reads/${s}_R1.fastq.gz $D/reads/${s}_R2.fastq.gz >> mag_samplesheet.csv
+done
+cat mag_samplesheet.csv
+```
+
+`group` gathers samples for binning: with both samples in group 0, nf-core/mag maps the reads of both samples to each sample's assembly, and contigs whose coverage rises and falls together across samples are more likely to come from one genome.
+
+### 1.4 The Paths For The Forms
+
+The forms need full paths, so print them:
+
+```bash
+IG=/cluster/tufts/biocontainers/datasets/igenomes
+cat <<EOF
+taxprofiler  working directory:            $W/taxprofiler
+             input:                        $W/samplesheet.csv
+             databases:                    $W/databases.csv
+             outdir:                       $W/taxprofiler/results
+             hostremoval_reference:        $IG/Homo_sapiens/NCBI/GRCh38/Sequence/WholeGenomeFasta/genome.fa
+             shortread_hostremoval_index:  $IG/Homo_sapiens/NCBI/GRCh38/Sequence/Bowtie2Index
+mag          working directory:            $W/mag
+             input:                        $W/mag_samplesheet.csv
+             outdir:                       $W/mag/results
+             igenomes_base:                $IG
+             checkm2_db:                   $(ls $SHARED/checkm2/CheckM2_database/*.dmnd)
+EOF
+```
+
+Keep this output open: you will copy from it into the forms.
+
+**Checkpoint 1.** Everyone has `samplesheet.csv`, `databases.csv`, `mag_samplesheet.csv` and the list of paths.
+
+---
+
+## Part 2: Launch nf-core/taxprofiler From OnDemand
+
+Open <https://ondemand-prod.pax.tufts.edu/>, open **Interactive Apps**, and choose **taxprofiler 2.0.1**, listed with the metagenomics apps.
+
+The fields at the top of the form set up the job that runs Nextflow. Below them, each group of pipeline parameters has a checkbox: tick a group to show its fields. Fill in:
+
+| Field | Set it to |
+|---|---|
+| Number of hours | `8` |
+| Nextflow version | leave the default, the newest |
+| Which Nextflow executor should be used? | `slurm` |
+| Working directory | taxprofiler's `working directory` from your list |
+| **Input/output options** (tick) | `input`, `databases` and `outdir` from your list |
+| **Preprocessing short-read QC options** (tick) | `perform_shortread_qc`: `true` |
+| **Preprocessing host removal options** (tick) | `perform_shortread_hostremoval`: `true`; `hostremoval_reference` and `shortread_hostremoval_index` from your list |
+| **Profiling options** (tick) | `run_kraken2`: `true`; `run_bracken`: `true` |
+| **Postprocessing and visualisation options** (tick) | `run_krona`: `true` |
+
+Leave everything else at its default, with **Resume previous run** unticked, and click **Launch**.
+
+With the `slurm` executor, the job you launched only runs Nextflow; every step of the pipeline becomes its own Slurm job, sized by the Tufts nf-core profile. The run trims adapters and low-quality reads with fastp, removes reads that align to the human genome, runs the three profiling rows of your database sheet, and summarises everything in a MultiQC report.
+
+Once the session is running, its card shows **Open Pipeline Monitor**, for live task progress, and a link to `output.log`, the run's own log. If the run stops with an error, read the end of `output.log`, fix the cause, and launch again with **Resume previous run** ticked: finished steps are reused.
+
+**Checkpoint 2.** Everyone has a taxprofiler session queued or running.
+
+---
+
+## Part 3: Launch nf-core/mag From OnDemand
+
+Back in **Interactive Apps**, choose **mag 5.5.0**. Fill in:
+
+| Field | Set it to |
+|---|---|
+| Number of hours | `24` |
+| Nextflow version | leave the default, the newest; mag 5.5.0 needs 26.04 or later |
+| Which Nextflow executor should be used? | `slurm` |
+| Working directory | mag's `working directory` from your list |
+| **Input/output options** (tick) | `input` and `outdir` from your list |
+| **Reference genome options** (tick) | `igenomes_base` from your list, replacing the `s3://` address |
+| **Quality control for short reads options** (tick) | `host_genome`: `GRCh38` |
+| **Taxonomic profiling options** (tick) | `skip_gtdbtk`: `true` |
+| **Assembly options** (tick) | `skip_spades`: `true`; `skip_spadeshybrid`: `true` |
+| **Gene prediction and annotation options** (tick) | `skip_prokka`: `true` |
+| **Binning options** (tick) | `skip_concoct`: `true` |
+| **Bin quality check options** (tick) | `run_busco`: `false`; `run_checkm2`: `true`; `checkm2_db` from your list |
+
+Leave everything else at its default and click **Launch**.
+
+`igenomes_base` points the pipeline at the cluster's copy of the human genome; left at its `s3://` default, it would try to fetch the genome from the internet. The skipped steps are the slow or unneeded ones: the SPAdes assembler, GTDB-Tk's taxonomy (its database is over 100 GB), Prokka's gene annotation, and the CONCOCT binner. CheckM2 replaces BUSCO as the bin check.
+
+This run removes human reads, assembles each sample with MEGAHIT, maps the reads back to the contigs, bins the contigs with MetaBAT2 and MaxBin2, and scores every bin with CheckM2. It runs for hours, so you will read it after class.
+
+**Checkpoint 3.** Everyone has a taxprofiler session and a mag session queued or running. That is all for class time.
+
+---
+
+## After Class: Check The Runs
+
+Get a compute node and set your paths again, as in **Before You Start**. A session card saying **Completed** does not prove the pipeline succeeded; Nextflow's own record does:
+
+```bash
+module load nextflow
+cd $W/taxprofiler && nextflow log
+cd $W/mag && nextflow log
+cd $W
+```
+
+`STATUS` should read `OK` for your latest run in each. `ERR` means the run failed: open its `output.log` from the session card, as in Part 2.
+
+---
+
+## Part 4: Read Your Profiles
+
+```bash
+T=$W/taxprofiler/results
+ls $T
+```
+
+### 4.1 What QC And Host Removal Took Away
+
+Open `$T/multiqc/multiqc_report.html` through OnDemand (**Files**). Look at the **General Statistics** table, then the **fastp** and **Bowtie 2** sections: Bowtie 2 is the aligner that matched reads to the human genome.
+
+**Question 1.** What share of each sample's reads did fastp remove, and what share of the rest aligned to the human genome? Why remove human reads before profiling, when the Kraken2 database contains the human genome and would simply call them human?
+
+::: Answer
+fastp usually removes a small share: reads that were too short after adapter trimming, or of low quality. The human share of stool is usually small too, but it varies between samples.
+
+Removing human reads matters for two reasons. They are personal genetic data: a study shares its microbial reads, not its participants' genomes. And left in, they become a "taxon" in every profile: *Homo sapiens* would take a share of each sample that has nothing to do with its microbes, and shift every other taxon's relative abundance with it.
+:::
+
+### 4.2 One Sample, Two Confidence Settings
+
+```bash
+for c in conf0 conf01; do
   awk -F'\t' -v c=$c '$4=="U" {u=$2} $4=="R" {r=$2}
     $4=="S" {n++; if ($2>=10) m++}
-    END {printf "confidence %-4s classified %5.1f%%   species %4d   with 10+ reads %4d\n", c, 100*r/(u+r), n, m}' s01_c$c.kreport
+    END {printf "%-7s classified %5.1f%%   species %4d   with 10+ reads %4d\n", c, 100*r/(u+r), n, m}' \
+    $T/kraken2/$c/s01_*report.txt
 done
 ```
 
-The report's columns are: percentage of reads, reads in the clade, reads assigned to this exact node, rank code (`U` unclassified, `R` root, `S` species), NCBI taxonomy ID, and the indented name.
+A Kraken2 report's columns are: percentage of reads, reads in the clade, reads assigned to this exact node, rank code (`U` unclassified, `R` root, `S` species), NCBI taxonomy ID, and the indented name. With paired reads, each pair counts once.
 
 Now look at the tail of the default run:
 
 ```bash
-awk -F'\t' '$4=="S" && $2<10 {sub(/^ +/, "", $6); print $2"\t"$6}' s01_c0.kreport | sort -n | tail -15
+awk -F'\t' '$4=="S" && $2<10 {sub(/^ +/, "", $6); print $2"\t"$6}' \
+  $T/kraken2/conf0/s01_*report.txt | sort -n | tail -15
 ```
 
-**Question 1.** How many species does the default run report, and how many have ten or more reads? What happened to the rest at confidence 0.1?
+**Question 2.** How many species does the default run report, and how many have ten or more reads? What happened to the rest at confidence 0.1?
 
 ::: Answer
 Most of the default species list sits at single-digit read counts: species whose k-mers a few reads happened to match. Confidence 0.1 requires part of each read's k-mers to agree with the assignment, and the tail shrinks sharply.
@@ -74,7 +233,7 @@ Most of the default species list sits at single-digit read counts: species whose
 Read the tail you printed. If it contains a famous pathogen with a handful of reads, you have not found it: that is k-mer sharing between relatives, and it is how clinical metagenomics has embarrassed itself before. Neither threshold is "correct"; state the one you used, and apply an abundance floor as well.
 :::
 
-**Question 2.** The classified percentage also fell. Is that a loss?
+**Question 3.** The classified percentage also fell. Is that a loss?
 
 ::: Answer
 Only on paper. Raising the confidence moves reads with weak, ambiguous evidence to unclassified instead of forcing them onto a guess. The reads you lost were the least trustworthy ones.
@@ -82,180 +241,89 @@ Only on paper. Raising the confidence moves reads with weak, ambiguous evidence 
 Report the classified fraction with the database and the threshold beside it. A number like "62% classified" means nothing without both.
 :::
 
-> **CHECKPOINT 1** — Everyone has compared the two runs and can explain the long tail.
+Krona plots of each profile are in `$T/krona/`: open one through OnDemand to browse a sample from domain down to species.
+
+### 4.3 What Bracken Adds
+
+Bracken's combined table has, for each genus, a `_num` (reads) and a `_frac` (fraction) column per sample. List s01's ten most abundant genera:
+
+```bash
+awk -F'\t' -v s=s01 'NR==1 {for (i=1; i<=NF; i++) if (index($i, s "_") == 1 && $i ~ /_frac$/) c=i; next}
+  {printf "%6.2f%%  %s\n", 100*$c, $1}' $T/bracken/bracken_genus_combined_reports.txt \
+  | sort -rn | sed -n '1,10p'
+```
+
+**Question 4.** Kraken2 assigns each read to the lowest taxon all its matching genomes share, so a read that fits two genera equally well stops at their family. Why does that make Bracken's genus abundances more useful than counting the reads Kraken2 assigned to each genus?
+
+::: Answer
+In a Kraken2 report, genera with close relatives in the database lose many of their reads to higher ranks, while genera without relatives keep theirs, so raw genus counts are biased against crowded parts of the tree. Bracken uses the database's own record of how reads from each genome tend to be classified, built for one read length, to hand the reads stuck at higher ranks back to the genera they most likely came from.
+
+The result is an estimate, not an observation: Bracken cannot recover genera missing from the database, and by default it drops genera with fewer than 10 reads. That is also why `-r` must suit the reads.
+:::
+
+**Checkpoint 4.** Everyone has compared the two confidence settings for s01 and listed its main genera.
 
 ---
 
-## Part 2: Bracken, And Four Numbers Per Sample
+## Part 5: The Whole Cohort
 
-Re-estimate genus abundances for every sample in the cohort:
+The same taxprofiler settings were run on all 55 samples. Record the numbers for every sample before any comparison: the read pairs left after QC and host removal, and the share Kraken2 classified at confidence 0.1.
 
 ```bash
-for f in $D/kreports/*.kreport; do
-  s=$(basename $f .kreport)
-  bracken -d $DB -i $f -o bracken/$s.bracken -w bracken/$s.breport -r 150 -l G -t 10 > /dev/null
+C=$D/cohort/taxprofiler
+printf "%-6s %-8s %-9s %10s %11s\n" sample group site pairs classified
+for f in $C/kraken2/conf01/*report.txt; do
+  s=$(basename $f); s=${s%%_*}
+  awk -F'\t' -v s=$s -v m=$D/metadata.tsv '
+    BEGIN {while ((getline l < m) > 0) {split(l, a, "\t"); g[a[1]] = a[2]; b[a[1]] = a[3]}}
+    $4=="U" {u=$2} $4=="R" {r=$2}
+    END {printf "%-6s %-8s %-9s %10d %10.1f%%\n", s, g[s], b[s], u+r, 100*r/(u+r)}' $f
+done | sort -k4,4n
+```
+
+The table is sorted by read pairs, fewest first.
+
+**Question 5.** Which samples stand out, and what could explain them? What would you do before using them in a comparison between groups?
+
+::: Answer
+At the top of the table sit samples with far fewer read pairs than the rest. One, s50, was deposited with only about 17,000 reads, against a median of about 6 million: a library that largely failed. Its profile rests on so few reads that its rare taxa are noise, and its classified share can also be off.
+
+Also look for a sample whose classified share is far below the others. Possible causes: reads from organisms the database does not hold, contamination, or a library problem.
+
+Investigate before including them, and say in your methods what you did: exclude a failed library, or keep it and flag it. Neither sample looks wrong in its own report; only the table across samples shows them. That is the Week 2 habit, and if such a sample sat in one group only, it could create a difference between groups on its own.
+:::
+
+**Checkpoint 5.** Everyone has the per-sample table for the cohort, with its outliers identified.
+
+---
+
+## Part 6: How Good Are The Genomes?
+
+nf-core/mag's bins, scored by CheckM2, placed in the MIMAG tiers: first for your two samples, then for the whole cohort.
+
+```bash
+for f in $W/mag/results/GenomeBinning/QC/checkm2_summary.tsv $D/cohort/checkm2_summary.tsv; do
+  echo "== $f"
+  awk -F'\t' 'NR==1 {for (i=1;i<=NF;i++) h[$i]=i; next}
+    {c=$h["Completeness"]; x=$h["Contamination"]
+     if (x >= 10)              t["not a genome (contamination 10%+)"]++
+     else if (c > 90 && x < 5) t["high-quality candidate"]++
+     else if (c >= 50)         t["medium-quality draft"]++
+     else                      t["low-quality draft"]++}
+    END {for (k in t) printf "%-36s %d\n", k, t[k]}' $f
 done
-combine_bracken_outputs.py --files bracken/*.bracken -o genus_table.tsv
-head -3 genus_table.tsv | cut -f1-5
 ```
 
-`-r 150` must match the read length the Bracken files were built for, and `-l G` asks for genus: one level per run.
-
-Now the numbers to record for every sample before any statistics:
-
-```bash
-printf "%-8s %10s %11s %9s %9s\n" sample reads classified species genera10
-for f in $D/kreports/*.kreport; do
-  s=$(basename $f .kreport)
-  awk -F'\t' -v s=$s -v b=bracken/$s.bracken '
-    BEGIN {while ((getline l < b) > 0) {split(l, a, "\t"); if (a[6]+0 >= 10) g++}}
-    $4=="U" {u=$2} $4=="R" {r=$2} $4=="S" {sp+=$2}
-    END {t=u+r; printf "%-8s %10d %10.1f%% %8.1f%% %9d\n", s, t, 100*r/t, 100*sp/t, g}' $f
-done
-```
-
-**Question 3.** Sort that table in your head by the classified column. Does any sample stand out, and what could explain it?
-
-::: Answer
-One sample classifies at a much lower fraction than the rest. Possible causes: host reads that survived host removal, contamination from another source, or a sample from a different environment whose organisms the database does not hold.
-
-This sample is the one to investigate before it goes into any statistics, and you would not have noticed it in its own report: the Week 2 habit of looking across samples. If it is also in one group only, it can create a difference between groups on its own.
-:::
-
-> **CHECKPOINT 2** — Everyone has `genus_table.tsv` and a per-sample table, with any outlier identified.
-
----
-
-## Part 3: Diversity, And The Confound That Invalidates PERMANOVA
-
-```bash
-cat > diversity.R <<'EOF'
-suppressPackageStartupMessages(library(vegan))
-tab    <- read.delim("genus_table.tsv", check.names = FALSE)
-num    <- grep("_num$", names(tab))
-counts <- t(as.matrix(tab[, num]))
-colnames(counts) <- tab$name
-rownames(counts) <- sub("(\\.bracken)?_num$", "", rownames(counts))
-meta   <- read.delim(file.path(Sys.getenv("D"), "metadata.tsv"), row.names = 1)
-meta   <- meta[rownames(counts), , drop = FALSE]
-stopifnot(!anyNA(meta$group))
-
-depth <- rowSums(counts)
-rich  <- specnumber(counts)
-shan  <- diversity(counts, "shannon")
-print(data.frame(group = meta$group, depth, richness = rich, shannon = round(shan, 2)))
-cat("\nDoes depth differ by group? Wilcoxon p =", signif(wilcox.test(depth ~ meta$group)$p.value, 2), "\n")
-cat("Does richness track depth?   Spearman rho =", round(cor(depth, rich, method = "spearman"), 2), "\n\n")
-
-d <- vegdist(counts / depth, "bray")
-set.seed(1)
-print(adonis2(d ~ group + batch, data = meta, permutations = 999, by = "terms"))
-print(permutest(betadisper(d, meta$group), permutations = 999))
-EOF
-Rscript diversity.R
-```
-
-**Question 4.** Before reading the diversity numbers: does depth differ between groups, and does richness rise with depth? Why check those first?
-
-::: Answer
-Sequence a sample more deeply and you find more taxa, always, and with Kraken2 richness also counts how many database entries the reads touched. If depth differs between groups, a richness difference between groups is partly or wholly a depth difference. One test and one correlation tell you whether the comparison is fair before you make it.
-
-If depth does track condition, that is a finding about the design before it is a finding about diversity. Compare Shannon, which leans on common taxa, with richness, which leans on rare ones: if only richness differs, suspect depth.
-:::
-
-**Question 5.** Read the PERMANOVA (`adonis2`) and the dispersion test (`permutest`) together. Which of the lecture's three outcomes do you have?
-
-::: Answer
-- **PERMANOVA significant, dispersion not:** a genuine difference in community composition. The clean result.
-- **Both significant:** ambiguous. The centres moved, the spread changed, or both. Report both and say so.
-- **Dispersion significant only:** one group is more variable than the other. Often the real biology; instability is a phenotype.
-
-Also read the R² column, not only the p-value: it is the fraction of variation the term explains. Batch is in the model on purpose, and it comes before the conclusion about group, because a batch that lines up with group is a design problem no test can fix.
-:::
-
-> **CHECKPOINT 3** — Everyone has alpha diversity, a depth check, and a PERMANOVA read alongside its dispersion test.
-
----
-
-## Part 4: Differential Abundance, Two Ways
-
-The lecture's advice was to pick a method for stated reasons and check that your answer survives a second one. Here are two compositionally aware methods, run on the same filtered table:
-
-```bash
-cat > da.R <<'EOF'
-suppressPackageStartupMessages({library(ALDEx2); library(ANCOMBC); library(TreeSummarizedExperiment)})
-tab    <- read.delim("genus_table.tsv", check.names = FALSE)
-num    <- grep("_num$", names(tab))
-counts <- t(as.matrix(tab[, num]))
-colnames(counts) <- tab$name
-rownames(counts) <- sub("(\\.bracken)?_num$", "", rownames(counts))
-meta   <- read.delim(file.path(Sys.getenv("D"), "metadata.tsv"), row.names = 1)
-meta   <- meta[rownames(counts), , drop = FALSE]
-
-keep <- colMeans(counts > 0) >= 0.2
-cat(sum(keep), "of", length(keep), "genera are present in at least 20% of samples\n")
-x <- t(round(counts[, keep]))                        # genera x samples
-
-set.seed(1)
-ald <- aldex(x, conditions = meta$group, mc.samples = 128, test = "t", effect = TRUE, verbose = FALSE)
-aldex_hits <- rownames(ald)[which(ald$we.eBH < 0.05)]
-
-tse <- TreeSummarizedExperiment(assays = list(counts = x), colData = meta)
-out <- ancombc2(data = tse, assay_name = "counts", fix_formula = "group + batch",
-                group = "group", p_adj_method = "holm", prv_cut = 0, lib_cut = 0,
-                n_cl = 4, verbose = FALSE)
-res   <- out$res
-dcol  <- grep("^diff_group", names(res), value = TRUE)[1]
-ancom_hits <- res$taxon[which(res[[dcol]])]
-
-cat("\nALDEx2 hits (BH q < 0.05):", length(aldex_hits), "\n"); print(aldex_hits)
-cat("\nANCOM-BC2 hits:", length(ancom_hits), "\n");          print(ancom_hits)
-cat("\nFound by both:", paste(intersect(aldex_hits, ancom_hits), collapse = ", "), "\n\n")
-print(round(ald[order(-abs(ald$effect)), c("effect", "we.eBH")][1:5, ], 3))
-EOF
-Rscript da.R 2> logs_da.txt
-```
-
-The prevalence filter comes first: a genus present in two samples out of twenty cannot support a test.
-
-**Question 6.** Which genera do both methods call, and which only one? How would you report each?
-
-::: Answer
-Genera found by both methods, with a sizeable ALDEx2 effect, are your defensible findings. Report the effect size beside the q-value, because with enough samples a trivial difference becomes significant.
-
-A genus significant under one method only is a lead, not a result: say that it did not survive the second method. Disagreement is expected; benchmarks find surprisingly little overlap between methods, partly because they make different choices about compositionality and zeros.
-
-One more check before you believe any of them: is the genus in the outlier sample from Part 2 driving it? And whatever survives is still a change in proportion. To claim the amount changed you would need a spike-in, qPCR or flow cytometry.
-:::
-
-> **CHECKPOINT 4** — Everyone has two lists of differentially abundant genera and knows which they would report.
-
----
-
-## Part 5: How Good Are The Genomes?
-
-An nf-core/mag run on this cohort binned its assemblies into metagenome-assembled genomes, and CheckM2 scored each bin. Place them in the MIMAG tiers:
-
-```bash
-awk -F'\t' 'NR==1 {for (i=1;i<=NF;i++) h[$i]=i; next}
-  {c=$h["Completeness"]; x=$h["Contamination"]
-   if (x >= 10)            t["not a genome (contamination 10%+)"]++
-   else if (c > 90 && x < 5) t["high-quality candidate"]++
-   else if (c >= 50)       t["medium-quality draft"]++
-   else                    t["low-quality draft"]++}
-  END {for (k in t) printf "%-36s %d\n", k, t[k]}' $D/checkm2_quality_report.tsv
-```
-
-And the best bins, with the numbers that answer Week 3's questions:
+And the cohort's best bins, with the numbers that answer Week 3's questions:
 
 ```bash
 printf "bin\tcompleteness\tcontamination\tN50\tsize\n"
 awk -F'\t' 'NR==1 {for (i=1;i<=NF;i++) h[$i]=i; next}
   $h["Contamination"] < 5 {print $h["Name"]"\t"$h["Completeness"]"\t"$h["Contamination"]"\t"$h["Contig_N50"]"\t"$h["Genome_Size"]}' \
-  $D/checkm2_quality_report.tsv | sort -t "$(printf '\t')" -k2,2nr | head -8
+  $D/cohort/checkm2_summary.tsv | sort -t "$(printf '\t')" -k2,2nr | sed -n '1,8p'
 ```
 
-**Question 7.** Why are the best bins only high-quality *candidates*, and which of Week 3's three questions has no column in this table at all?
+**Question 6.** Why are the best bins only high-quality *candidates*, and which of Week 3's three questions has no column in this table at all?
 
 ::: Answer
 MIMAG's high-quality tier also requires the 23S, 16S and 5S rRNA genes and at least 18 tRNAs. CheckM2 does not check those, and short-read assemblies usually lose the rRNA operons, because they are repetitive and shared between organisms. Long-read MAGs keep them, which is one reason they reach this tier far more often.
@@ -263,32 +331,32 @@ MIMAG's high-quality tier also requires the 23S, 16S and 5S rRNA genes and at le
 The missing question is correctness. You have contiguity (N50, and in the full table the contig count), completeness, and contamination, which is new. There is no base-level quality, because there is no clean set of reads from one organism to measure it against.
 :::
 
-**Question 8.** The cohort profile has far more genera than there are good bins. Why, and could you use each bin's read coverage as its abundance?
+**Question 7.** The profile in Part 4 lists far more genera than there are good bins. Why, and could you use each bin's read coverage as its abundance?
 
 ::: Answer
 Recovery favours abundant, simple, strain-poor organisms. Rare members, and species with several co-occurring strains, do not assemble into good bins, so a set of MAGs is not a census.
 
-And no: a MAG's coverage is not its abundance in the community, and forty MAGs do not mean forty organisms. Use the profile from Parts 1 and 2 for abundance and the bins for genomes, and keep the two answers separate.
+And no: a MAG's coverage is not its abundance in the community, and forty MAGs do not mean forty organisms. Use the profile from taxprofiler for abundance and the bins for genomes, and keep the two answers separate.
 :::
 
-> **CHECKPOINT 5** — Everyone can place a bin in a MIMAG tier and say what the tier cannot tell you.
+**Checkpoint 6.** Everyone can place a bin in a MIMAG tier and say what the tier cannot tell you.
 
 ---
 
 ## Takeaways
 
-| Task | Command |
+| Task | How |
 |---|---|
-| Profile reads | `kraken2 --confidence 0.1 --report sample.kreport --output /dev/null` |
-| Read a report | rank code in column 4: `U`, `R`, `S`; clade reads in column 2 |
-| Re-estimate abundance | `bracken -r <read length> -l G -t 10`, then `combine_bracken_outputs.py` |
-| Alpha and beta diversity | vegan: `specnumber`, `diversity`, `vegdist(…, "bray")` |
-| Test composition | `adonis2(d ~ group + batch)` with `permutest(betadisper(d, group))` |
-| Differential abundance | ALDEx2 and ANCOM-BC2 after a prevalence filter; report both |
-| MAG tiers | CheckM2 completeness and contamination against MIMAG |
+| Profile reads | nf-core/taxprofiler: a samplesheet, plus a database sheet whose `db_params` hold each tool's settings |
+| Compare settings in one run | list the same database under different `db_name`s, for example two Kraken2 confidence values |
+| Re-estimate abundance | a Bracken row: `--confidence 0.1;-r <read length> -l G` |
+| Remove human reads | `perform_shortread_hostremoval` with the human genome and its Bowtie2 index |
+| Read a Kraken2 report | rank code in column 4: `U`, `R`, `S`; clade reads in column 2 |
+| Recover genomes | nf-core/mag: MEGAHIT, MetaBAT2 and MaxBin2, scored by CheckM2 |
+| Check that a run succeeded | `nextflow log` in its working directory |
 
 **Three things to carry forward:**
 
-1. A profile is a statement about a database and a threshold. Report both, with the classified fraction.
-2. Check depth and dispersion before believing a diversity result, and check a differential-abundance result with a second method.
+1. A profile is a statement about a database and its settings. Report both, with the classified fraction.
+2. Look across samples before trusting any one of them: a failed library is obvious in a table and invisible in its own report.
 3. A MAG is an assembly: contiguity, completeness and contamination can be measured, correctness largely cannot, and coverage is not abundance.
