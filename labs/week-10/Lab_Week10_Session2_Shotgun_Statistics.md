@@ -39,6 +39,75 @@ You will launch the pipelines from Open OnDemand apps. Each app turns a pipeline
 
 ---
 
+## The Two Pipelines
+
+A shotgun metagenome is the DNA of a whole sample, broken at random and sequenced: millions of short reads from hundreds of species, mixed together, with nothing to say which genome each read came from. There are two ways to make sense of them, and today you use one nf-core pipeline for each.
+
+![Two pipelines start from the same Illumina stool reads. nf-core/taxprofiler cleans the reads, classifies each read with Kraken2, re-estimates genus abundance with Bracken, and produces a profile of taxa per sample. nf-core/mag cleans the reads, assembles them into contigs with MEGAHIT, groups the contigs into bins with MetaBAT2 and MaxBin2, and scores each bin with CheckM2.](assets/shotgun/two-pipelines.png)
+
+*Figure 1. The same reads answer two different questions. taxprofiler judges each read on its own against a reference database; mag puts reads together into genomes without one. [Enlarge the diagram](assets/shotgun/two-pipelines.svg).*
+
+You have met nf-core twice already: nf-core/fetchngs in Week 1 and nf-core/genomeassembler in Week 3. Today's pipelines work the same way: a pinned release, a fixed container for every tool, a samplesheet as input, and a record in `pipeline_info/` of what ran. What changes is how you launch them: a form in Open OnDemand instead of a `nextflow run` command.
+
+### nf-core/taxprofiler: Who Is There, And How Much?
+
+[nf-core/taxprofiler](https://nf-co.re/taxprofiler/2.0.1/) names the organisms in each sample and estimates their shares by comparing every read with a database built from reference genomes. It never joins reads together: each read is judged on its own.
+
+The classifier today is Kraken2. It cuts each read into short overlapping words, called k-mers, and looks each one up in the database, which records the genomes that contain it. The read goes to the most specific taxon that its matching genomes share: a species if only one species has those k-mers, a genus or a family if several do. This is fast enough for millions of reads, but Kraken2 can name only what the database holds. A read from an organism with no relative in the database stays unclassified.
+
+In Lab 10A you classified copies of one gene, 16S rRNA. Here the reads come from every part of every genome, so the database must hold whole genomes, and close relatives share many of the same k-mers.
+
+The full pipeline can do much more than today's run:
+
+- **Read cleaning**: adapter and quality trimming, low-complexity filtering, and removal of host reads, for short and long reads.
+- **Profiling** with any of 13 tools, among them Kraken2, MetaPhlAn, Centrifuge, Kaiju, mOTUs and sylph, each against as many databases as you list.
+- **Post-processing**: Bracken abundance estimates, tables in one standard format from every profiler (Taxpasta), Krona charts, and a MultiQC report.
+
+Two things decide what runs. The database sheet you write in Part 1 lists one profiling run per row: the tool, the database and the settings. A row runs only if its tool is switched on in the form (`run_kraken2`, `run_bracken`), and the cleaning steps run only if you switch them on too (`perform_shortread_qc`, `perform_shortread_hostremoval`).
+
+Today's run, and where each result lands in its `results` folder:
+
+| Step | Tool | Folder in `results/` |
+|---|---|---|
+| Check read quality, before and after cleaning | FastQC | `fastqc/raw/`, `fastqc/processed/` |
+| Trim adapters; drop short or low-quality reads | fastp | `fastp/` |
+| Remove reads that align to the human genome | Bowtie2, then samtools stats | `bowtie2/align/`, `samtools/stats/` |
+| Classify every read, at two confidence settings | Kraken2 | `kraken2/conf0/`, `kraken2/conf01/` |
+| Re-estimate abundance at genus level | Bracken | `bracken/` |
+| Browse each profile as a chart | Krona | `krona/` |
+| One report for every sample and step | MultiQC | `multiqc/` |
+| What ran, with which versions | Nextflow | `pipeline_info/` |
+
+### nf-core/mag: What Are Their Genomes?
+
+[nf-core/mag](https://nf-co.re/mag/5.5.0/) builds genomes from the reads themselves, so it can recover organisms that no database holds. Its results are MAGs: metagenome-assembled genomes. It works in three stages.
+
+1. **Assemble.** MEGAHIT joins overlapping reads into contigs, as hifiasm did for one yeast genome in Week 3. Here the contigs come from hundreds of genomes at once, and because short reads cannot span repeats, they are far shorter than Week 3's.
+2. **Bin.** Binning sorts the contigs into groups, called bins, each meant to be one genome. It uses two signals. *Composition*: each genome has its own GC content and its own frequencies of short words such as `ACGT`, so contigs from one genome look alike. *Coverage*: the pipeline maps the reads back to the contigs, and contigs from one genome have similar read depth, which rises and falls together across samples. This is why both samples share group 0 in Part 1. MetaBAT2 and MaxBin2 each make their own set of bins from these signals.
+3. **Score.** CheckM2 estimates each bin's completeness (how much of the genome is there) and contamination (how much of it comes from other genomes), using a model trained on thousands of known genomes. QUAST measures contiguity, as in Week 3.
+
+The full pipeline can also assemble long reads or long and short reads together, run a second assembler (SPAdes), bin with six tools and merge their results (DAS Tool), check bins with BUSCO, CheckM and GUNC, name each bin's taxon (GTDB-Tk, CAT), annotate genes (Prokka) and find viruses (geNomad). Most of these run by default, so the form in Part 3 switches off the ones this lab does not need.
+
+Today's run:
+
+| Step | Tool | Folder in `results/` |
+|---|---|---|
+| Check read quality | FastQC | `QC_shortreads/fastqc/` |
+| Trim adapters; drop low-quality reads | fastp | `QC_shortreads/fastp/` |
+| Remove PhiX, Illumina's control DNA, and human reads | Bowtie2 | `QC_shortreads/remove_phix/`, `QC_shortreads/remove_host/` |
+| Assemble each sample | MEGAHIT | `Assembly/MEGAHIT/` |
+| Check each assembly | QUAST, ALE | `Assembly/MEGAHIT/QC/` |
+| Predict genes on the contigs | Prodigal | `Annotation/Prodigal/` |
+| Measure each contig's depth in each sample | Bowtie2, then MetaBAT2's depth tool | `GenomeBinning/depths/contigs/` |
+| Group contigs into bins | MetaBAT2, MaxBin2 | `GenomeBinning/MetaBAT2/`, `GenomeBinning/MaxBin2/` |
+| Score each bin | CheckM2, QUAST | `GenomeBinning/QC/` |
+| One row per bin, with all its scores | the pipeline | `GenomeBinning/bin_summary.tsv` |
+| One report for every sample and step | MultiQC | `multiqc/` |
+
+The two answers do not replace each other. A profile counts reads, so it estimates how much of each taxon is present, but it says nothing about genomes the database lacks. A bin is a draft genome of one organism, but it says nothing reliable about abundance. Part 6 comes back to this.
+
+---
+
 ## Part 1: Prepare The Inputs
 
 An nf-core pipeline reads its samples from a samplesheet: a CSV file with one row per sample. nf-core/taxprofiler also reads a second sheet listing the databases to profile against, and with which settings.
@@ -134,7 +203,7 @@ The fields at the top of the form set up the job that runs Nextflow. Below them,
 
 Leave everything else at its default, with **Resume previous run** unticked, and click **Launch**.
 
-With the `slurm` executor, the job you launched only runs Nextflow; every step of the pipeline becomes its own Slurm job, sized by the Tufts nf-core profile. The run trims adapters and low-quality reads with fastp, removes reads that align to the human genome, runs the three profiling rows of your database sheet, and summarises everything in a MultiQC report.
+With the `slurm` executor, the job you launched only runs Nextflow; every step in the taxprofiler table above becomes its own Slurm job, sized by the Tufts nf-core profile, for each sample and each row of your database sheet.
 
 Once the session is running, its card shows **Open Pipeline Monitor**, for live task progress, and a link to `output.log`, the run's own log. If the run stops with an error, read the end of `output.log`, fix the cause, and launch again with **Resume previous run** ticked: finished steps are reused.
 
@@ -158,14 +227,14 @@ Back in **Interactive Apps**, choose **mag 5.5.0**. Fill in:
 | **Taxonomic profiling options** (tick) | `skip_gtdbtk`: `true` |
 | **Assembly options** (tick) | `skip_spades`: `true`; `skip_spadeshybrid`: `true` |
 | **Gene prediction and annotation options** (tick) | `skip_prokka`: `true` |
-| **Binning options** (tick) | `skip_concoct`: `true` |
+| **Binning options** (tick) | `skip_concoct`, `skip_comebin`, `skip_metabinner` and `skip_semibin`: all `true` |
 | **Bin quality check options** (tick) | `run_busco`: `false`; `run_checkm2`: `true`; `checkm2_db` from your list |
 
 Leave everything else at its default and click **Launch**.
 
-`igenomes_base` points the pipeline at the cluster's copy of the human genome; left at its `s3://` default, it would try to fetch the genome from the internet. The skipped steps are the slow or unneeded ones: the SPAdes assembler, GTDB-Tk's taxonomy (its database is over 100 GB), Prokka's gene annotation, and the CONCOCT binner. CheckM2 replaces BUSCO as the bin check.
+`igenomes_base` points the pipeline at the cluster's copy of the human genome; left at its `s3://` default, it would try to fetch the genome from the internet. The skipped steps are the slow or unneeded ones: the SPAdes assembler, GTDB-Tk's taxonomy (its database is over 100 GB), Prokka's gene annotation, and four of the six binners. Each binner runs separately on every assembly, and two are enough to compare. CheckM2 replaces BUSCO as the bin check.
 
-This run removes human reads, assembles each sample with MEGAHIT, maps the reads back to the contigs, bins the contigs with MetaBAT2 and MaxBin2, and scores every bin with CheckM2. It runs for hours, so you will read it after class.
+What remains is the mag table in **The Two Pipelines**. It runs for hours, so you will read it after class.
 
 **Checkpoint 3.** Everyone has a taxprofiler session and a mag session queued or running. That is all for class time.
 
