@@ -21,13 +21,14 @@ export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
 export SHARED=$COURSE/shared/wk10
 export D=$SHARED/shotgun
+export REF=$COURSE/shared/reference
 export W=$MYWORK/week-10/session-02
 
 mkdir -p $W && cd $W
 ls $D
 ```
 
-`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, and `$SHARED` holds this week's staged data, which you read but do not change. `$W` is today's working directory.
+`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, `$SHARED` holds this week's staged data, and `$REF` holds the course's reference databases, including the Kraken2 database you profile against today. You read both but do not change them. `$W` is today's working directory.
 
 The data are 55 stool metagenomes, 27 from people with colorectal cancer and 28 controls, recruited at four clinical sites (Hannigan et al. 2018, *mBio*, PMID 30459201). They were sequenced as 2 × 125 bp Illumina reads and downloaded for you in advance with nf-core/fetchngs. In `$D` you will find:
 
@@ -129,9 +130,9 @@ cat samplesheet.csv
 ```bash
 cat > databases.csv <<EOF
 tool,db_name,db_params,db_type,db_path
-kraken2,conf0,--confidence 0,short,$SHARED/k2_standard_08gb
-kraken2,conf01,--confidence 0.1,short,$SHARED/k2_standard_08gb
-bracken,genus,--confidence 0.1;-r 100 -l G,short,$SHARED/k2_standard_08gb
+kraken2,conf0,--confidence 0,short,$REF/k2_standard_08gb
+kraken2,conf01,--confidence 0.1,short,$REF/k2_standard_08gb
+bracken,genus,--confidence 0.1;-r 100 -l G,short,$REF/k2_standard_08gb
 EOF
 cat databases.csv
 ```

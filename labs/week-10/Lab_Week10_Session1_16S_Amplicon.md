@@ -23,12 +23,13 @@ export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK="$COURSE/$USER"
 export SHARED=$COURSE/shared/wk10
 export AMP=$SHARED/amplicon
+export REF=$COURSE/shared/reference
 
 mkdir -p $MYWORK/week-10/session-01/logs && cd $MYWORK/week-10/session-01
 export TMPDIR=$MYWORK/week-10/session-01/tmp && mkdir -p $TMPDIR
 ```
 
-`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, and `$SHARED` holds this week's staged data, which you read but do not change. QIIME 2 writes large temporary files, so `TMPDIR` points them at a folder of your own rather than the compute node's small `/tmp`.
+`$COURSE` is the shared course allocation, `$MYWORK` is your own directory in it, `$SHARED` holds this week's staged data, and `$REF` holds the course's reference databases. You read both but do not change them. QIIME 2 writes large temporary files, so `TMPDIR` points them at a folder of your own rather than the compute node's small `/tmp`.
 
 Load QIIME 2, this exact release: the classifier you will use in Part 4 was trained with it, and works only with the release it was trained with.
 
@@ -257,7 +258,7 @@ Note what did not happen: nothing errored. A failed merge produces a perfectly g
 
 ```bash
 qiime feature-classifier classify-sklearn \
-  --i-classifier $SHARED/silva-v4-classifier.qza \
+  --i-classifier $REF/silva-v4-classifier.qza \
   --i-reads rep-seqs.qza \
   --o-classification taxonomy.qza
 
