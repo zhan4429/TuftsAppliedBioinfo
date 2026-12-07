@@ -1,4 +1,4 @@
-# scRNA-seq module II: From Cells To Cell Types
+# scRNA-seq: From Cells To Cell Types
 
 Applied Bioinformatics - Tufts University Department of Biology
 
@@ -327,7 +327,7 @@ As in Session 1, you can run the whole script as a job with `sbatch s2_01_cells_
 2. Harmony corrects the low-dimensional picture (PCA), not the counts: use it for clusters and UMAP, use raw counts for differential expression.
 3. A cluster is a group of similar cells; a cell type is a name you give it from marker genes, and you must be able to justify it.
 
-## Homework (before Week 9 Session 2)
+## Homework (before Session 3)
 
 - Finish Parts 1–6: save `../results/s2_annotated.rds` and `../tables/s2_cell_metadata.csv`.
 - In your progress report: your sample rule (`MIN_CELLS`), the samples it removed and why; your cell QC thresholds; number of cells before and after; number of PCs; resolution; your cluster → cell type table with the marker genes that support each name.
