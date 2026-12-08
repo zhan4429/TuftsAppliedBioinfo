@@ -231,9 +231,11 @@ Back in **Interactive Apps**, choose **mag 5.5.0**. Fill in:
 | **Assembly options** (tick) | `skip_spades`: `true`; `skip_spadeshybrid`: `true` |
 | **Gene prediction and annotation options** (tick) | `skip_prokka`: `true` |
 | **Binning options** (tick) | `skip_concoct`, `skip_comebin`, `skip_metabinner` and `skip_semibin`: all `true` |
-| **Bin quality check options** (tick) | `run_busco`: `false`; `run_checkm2`: `true`; `checkm2_db` from your list |
+| **Bin quality check options** (tick) | `run_busco`: `false`; `run_checkm2`: `true`; `checkm2_db` from your list. Leave `checkm_db`, the field for the older CheckM, empty |
 
 Leave everything else at its default and click **Launch**.
+
+The `.dmnd` file goes in `checkm2_db`, with a **2**. If it lands in `checkm_db` instead, the run stops at once with `--checkm_db (...): '...uniref100.KO.1.dmnd' is not a directory, but a file`: move the path to `checkm2_db` and launch again.
 
 `host_fasta` and its index are the same human genome taxprofiler uses. Leave **Reference genome options** unticked: with `host_fasta` set, the pipeline never reads `igenomes_base`. The skipped steps are the slow or unneeded ones: the SPAdes assembler, GTDB-Tk's taxonomy (its database is over 100 GB), Prokka's gene annotation, and four of the six binners. Each binner runs separately on every assembly, and two are enough to compare. CheckM2 replaces BUSCO as the bin check.
 
