@@ -17,7 +17,7 @@ Cell types are the base of everything in Session 3: we count cells per type, and
 
 ## Before You Start
 
-Start the **RStudio** app in OnDemand (**Interactive Apps** > **RStudio**) with **8 cores, 40 GB memory, 3 hours**. Today R holds all cells and runs PCA, Harmony, UMAP and marker tests, so it needs more memory than last time.
+Start the **RStudio** app in OnDemand (**Interactive Apps** > **RStudio**) with **R version 4.6.2, 8 cores, 40 GB memory, 3 hours**. Today R holds all cells and runs PCA, Harmony, UMAP and marker tests, so it needs more memory than last time. We use **R 4.6.2** with **Seurat 5.5.0** (in the RStudio app, choose R version 4.6.2; in a terminal or a job, use `module load r/4.6.2`).
 
 In RStudio:
 
@@ -59,7 +59,7 @@ Run the first lines of Part 1 (up to `head(seurat_obj@meta.data)`).
 <details>
 <summary>Answer</summary>
 
-68,125 cells (demo run). There is one `counts` layer per sample (28), because Session 1 merged 28 separate samples; `JoinLayers` makes it one table. `orig.ident`, `nCount_RNA` and `nFeature_RNA` are made by Seurat; `sample`, `condition`, `patient` and `percent.mt` were added by our Session 1 script.
+68,125 cells (our analysis). There is one `counts` layer per sample (28), because Session 1 merged 28 separate samples; `JoinLayers` makes it one table. `orig.ident`, `nCount_RNA` and `nFeature_RNA` are made by Seurat; `sample`, `condition`, `patient` and `percent.mt` were added by our Session 1 script.
 
 </details>
 
@@ -91,7 +91,7 @@ The [tutorial](../../tutorials/scrnaseq-cells-to-cell-types.html) (Step 2) expla
 <details>
 <summary>Answer</summary>
 
-A good threshold sits in a valley or at the start of a long tail. In skin, the mitochondrial rule often removes many cells, because dissociating skin damages cells; check which rule it is in your table. In the demo run, the mitochondrial rule removed by far the most: 7,989 cells (11.7%) have more than 10% mitochondrial UMIs, against 15 with too few UMIs and 11 with too few genes. Applied one at a time: 15, 11, then 7,982 cells (68,125 → 60,117). The gene rule removes very few, because cells with fewer than 100 genes were already dropped when the object was made in Session 1 (the few left fell just under 100 when rare genes were dropped).
+A good threshold sits in a valley or at the start of a long tail. In skin, the mitochondrial rule often removes many cells, because dissociating skin damages cells; check which rule it is in your table. In our analysis, the mitochondrial rule removed by far the most: 7,989 cells (11.7%) have more than 10% mitochondrial UMIs, against 15 with too few UMIs and 11 with too few genes. Applied one at a time: 15, 11, then 7,982 cells (68,125 → 60,117). The gene rule removes very few, because cells with fewer than 100 genes were already dropped when the object was made in Session 1 (the few left fell just under 100 when rare genes were dropped).
 
 </details>
 
@@ -100,7 +100,7 @@ A good threshold sits in a valley or at the start of a long tail. In skin, the m
 <details>
 <summary>Answer</summary>
 
-In the demo run (paper's thresholds) all samples kept 75–97% of their cells (68,125 → 60,117 cells, 88%). The lupus samples lost the most: `Lupus-Les_D4` kept 75%, `Lupus-Les_D2` 79%, `Lupus-NonLes_D3` 79%, `Lupus-NonLes_D2` 80%; several healthy samples kept more than 95%. Samples that lose many cells had many low-UMI or high-mitochondrial cells: damaged or dying cells, often from a hard dissociation. Compare with their `percent.mt` violins from Session 1.
+In our analysis (paper's thresholds) all samples kept 75–97% of their cells (68,125 → 60,117 cells, 88%). The lupus samples lost the most: `Lupus-Les_D4` kept 75%, `Lupus-Les_D2` 79%, `Lupus-NonLes_D3` 79%, `Lupus-NonLes_D2` 80%; several healthy samples kept more than 95%. Samples that lose many cells had many low-UMI or high-mitochondrial cells: damaged or dying cells, often from a hard dissociation. Compare with their `percent.mt` violins from Session 1.
 
 </details>
 
@@ -144,7 +144,7 @@ Look at `../figures/s2_umap_before_harmony.png` (left: colored by sample; right:
 <details>
 <summary>Answer</summary>
 
-In the demo run the main cell groups are separate already, and most groups contain cells from many samples, but inside the large keratinocyte group cells partly form sample-specific patches. If one cell type (for example keratinocytes) splits into separate groups that each come mostly from one sample, that is usually a technical **batch effect**: each sample was processed and sequenced separately. Some separation by condition can be real biology (for example interferon-activated keratinocytes in lupus), which is why we look at both colorings.
+In our analysis the main cell groups are separate already, and most groups contain cells from many samples, but inside the large keratinocyte group cells partly form sample-specific patches. If one cell type (for example keratinocytes) splits into separate groups that each come mostly from one sample, that is usually a technical **batch effect**: each sample was processed and sequenced separately. Some separation by condition can be real biology (for example interferon-activated keratinocytes in lupus), which is why we look at both colorings.
 
 </details>
 
@@ -163,7 +163,7 @@ In the colored plots, cells are drawn in random order (`shuffle = TRUE`); otherw
 <details>
 <summary>Answer</summary>
 
-In the demo run, the sample-specific patches in the keratinocyte group became much smaller. Samples now mix within each group of cells. Harmony only changes the PCA coordinates (a new reduction called `harmony`) that we use for clusters and UMAP. **The counts are not changed.** That is why later, for differential expression (Session 3), we use the original counts.
+In our analysis, the sample-specific patches in the keratinocyte group became much smaller. Samples now mix within each group of cells. Harmony only changes the PCA coordinates (a new reduction called `harmony`) that we use for clusters and UMAP. **The counts are not changed.** That is why later, for differential expression (Session 3), we use the original counts.
 
 </details>
 
@@ -191,7 +191,7 @@ Look at `../figures/s2_umap_clusters.png` and `../tables/s2_cluster_markers_top1
 <details>
 <summary>Answer</summary>
 
-The demo run gave 26 clusters (0–25) with resolution 0.5, the same number as the paper. A lower resolution gives fewer, bigger clusters; a higher resolution splits them into more, smaller ones. There is no single right number: choose a resolution where clusters match clear differences in marker genes. A cluster is not automatically a cell type: several clusters can be one cell type (for example several keratinocyte clusters).
+Our analysis gave 26 clusters (0–25) with resolution 0.5, the same number as the paper. A lower resolution gives fewer, bigger clusters; a higher resolution splits them into more, smaller ones. There is no single right number: choose a resolution where clusters match clear differences in marker genes. A cluster is not automatically a cell type: several clusters can be one cell type (for example several keratinocyte clusters).
 
 </details>
 
@@ -265,13 +265,13 @@ Each group takes one unclear cluster and reports in 1 minute: the evidence, the 
 <details>
 <summary>Answer</summary>
 
-Answers vary; a careful name with evidence is a good answer. In the demo run three clusters were unclear:
+Answers vary; a careful name with evidence is a good answer. In our analysis three clusters were unclear:
 
 - **Cluster 9:** keratinocyte genes with some SOX9 and GJB6 (hair follicle), but also ABCA12 and CERS3 (upper layers). Best guess: `Follicular KC?`.
 - **Cluster 18:** weaker KRT5/KRT14 than the other basal clusters; top genes MT1X and ribosomal genes, which are high in most other cells too. Its cells have far fewer genes (median about 870) than the other basal keratinocytes (about 3,000). Best guess: `Low-quality KC?`; removing it is defensible.
-- **Cluster 25** (194 cells): fibroblast genes plus interferon genes (IFIT1, IFIT3), and some keratinocyte genes. Its cells have about twice the genes and UMIs of the other fibroblasts (median about 4,800 genes and 19,000 UMIs vs 3,000–3,700 genes and 7,000–10,600 UMIs). That fits fibroblast–keratinocyte **doublets** better than a real interferon-high state. Best guess: `doublet?` (the demo annotation kept the careful name `Fibroblast (IFN-high?)`).
+- **Cluster 25** (194 cells): fibroblast genes plus interferon genes (IFIT1, IFIT3), and some keratinocyte genes. Its cells have about twice the genes and UMIs of the other fibroblasts (median about 4,800 genes and 19,000 UMIs vs 3,000–3,700 genes and 7,000–10,600 UMIs). That fits fibroblast–keratinocyte **doublets** better than a real interferon-high state. Best guess: `doublet?` (our annotation kept the careful name `Fibroblast (IFN-high?)`).
 
-Compare with **cluster 14** (KRT6, KRT16, S100A8/9): 64% of its cells are from lesional skin, while only 23.5% of all cells are lesional. That is a disease-related keratinocyte state: an unusual cluster that is real biology, not an error. No cluster in the demo run came mostly from one sample (at most 38%).
+Compare with **cluster 14** (KRT6, KRT16, S100A8/9): 64% of its cells are from lesional skin, while only 23.5% of all cells are lesional. That is a disease-related keratinocyte state: an unusual cluster that is real biology, not an error. No cluster in our analysis came mostly from one sample (at most 38%).
 
 Label clusters honestly ("doublet?", "low quality?") instead of forcing a name, and write the reason in your report.
 
@@ -282,7 +282,7 @@ Label clusters honestly ("doublet?", "low quality?") instead of forcing a name, 
 <details>
 <summary>Answer</summary>
 
-In the demo run we could name these types: keratinocytes (basal, spinous, granular, cycling, activated, follicular?), fibroblasts, endothelial cells, lymphatic endothelial cells, pericytes, smooth muscle cells, T cells, myeloid cells, mast cells, melanocytes, Schwann cells, eccrine gland cells, and red blood cells (contamination). B / plasma cells did not form their own cluster. The biggest groups in the demo run (60,024 cells): keratinocytes about 28,400 (all keratinocyte groups together; spinous 13,897, basal 7,431), fibroblasts about 10,700, T cells 7,433, endothelial cells 3,506, pericytes 2,577, melanocytes 2,139, myeloid cells 1,796. In the paper, keratinocytes were also the largest group (about 25,000 cells), then fibroblasts (about 8,600). Our numbers differ a little because our Cell Ranger version counts intronic reads and our QC choices differ.
+In our analysis we could name these types: keratinocytes (basal, spinous, granular, cycling, activated, follicular?), fibroblasts, endothelial cells, lymphatic endothelial cells, pericytes, smooth muscle cells, T cells, myeloid cells, mast cells, melanocytes, Schwann cells, eccrine gland cells, and red blood cells (contamination). B / plasma cells did not form their own cluster. The biggest groups in our analysis (60,024 cells): keratinocytes about 28,400 (all keratinocyte groups together; spinous 13,897, basal 7,431), fibroblasts about 10,700, T cells 7,433, endothelial cells 3,506, pericytes 2,577, melanocytes 2,139, myeloid cells 1,796. In the paper, keratinocytes were also the largest group (about 25,000 cells), then fibroblasts (about 8,600). Our numbers differ a little because our Cell Ranger version counts intronic reads and our QC choices differ.
 
 </details>
 

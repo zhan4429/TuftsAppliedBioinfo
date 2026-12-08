@@ -8,9 +8,9 @@ Applied Bioinformatics - Tufts University Department of Biology
 
 **Starting point.** One Seurat object with all 28 samples, made in Session 1 by `s1_03_load_and_qc.R`: raw UMI counts, plus `sample`, `condition`, `patient` and three QC numbers (`nCount_RNA`, `nFeature_RNA`, `percent.mt`) for every cell. Any Seurat object with these columns works. In the code it is called `seurat_obj`.
 
-**Software.** R with Seurat v5, harmony and ggplot2 (`module load r` on the cluster, or the RStudio app in OnDemand).
+**Software.** R 4.6.2 with Seurat 5.5.0, harmony and ggplot2 (`module load r/4.6.2` on the cluster, or the RStudio app in OnDemand with R version 4.6.2).
 
-> **About the figures and outputs.** Each step shows the figure file the script saves (in `../figures/`) and the printed output. Figures and outputs come from the instructor's demo run (December 2026, paper's thresholds).
+> **About the figures and outputs.** Each step shows the figure file the script saves (in `../figures/`) and the printed output. Figures and outputs come from the instructor's analysis of the full dataset (December 2026, paper's thresholds).
 
 ---
 
@@ -36,7 +36,7 @@ Applied Bioinformatics - Tufts University Department of Biology
 
 ## Background: The Seurat Package
 
-[Seurat](https://satijalab.org/seurat/) is an R package for single-cell data, made by the Satija lab. It is one of the most widely used tools for scRNA-seq. We use **Seurat v5** (the current version). Almost the whole analysis is a chain of Seurat functions; this section explains the one idea you need to read the code: the **Seurat object**.
+[Seurat](https://satijalab.org/seurat/) is an R package for single-cell data, made by the Satija lab. It is one of the most widely used tools for scRNA-seq. We use **Seurat 5.5.0** (Seurat version 5) in R 4.6.2 (`module load r/4.6.2`; R version 4.6.2 in the RStudio app). Almost the whole analysis is a chain of Seurat functions; this section explains the one idea you need to read the code: the **Seurat object**.
 
 ### One object holds everything
 
@@ -193,7 +193,7 @@ table(seurat_obj$sample)
 
 **Look at the object first.** Typing the name of the object prints a short summary: number of genes ("features") and cells ("samples"; in Seurat, "samples" here means cells), the assays and the layers. `Layers` lists the count tables: one `counts.<sample>` layer per sample. `head(seurat_obj@meta.data)` shows the first 6 rows of the cell table.
 
-**Output** (demo run):
+**Output** (our analysis):
 
 ```text
 An object of class Seurat 
@@ -223,7 +223,7 @@ After `JoinLayers`:
 [1] "counts"
 ```
 
-(Demo run.) What to see:
+(Our analysis.) What to see:
 
 - **31,404 features across 68,125 samples:** 31,404 genes and 68,125 cells. Seurat calls cells "samples" here. The reference has about 38,600 genes; genes found in fewer than 3 cells were dropped in Session 1 (`min.cells = 3`).
 - **0 variable features:** we have not chosen variable genes yet (Step 4).
@@ -239,7 +239,7 @@ After `JoinLayers`:
             698             927            1906 ...             109 ...              3628
 ```
 
-(Demo run: 28 samples, 68,125 cells in total; `Healthy_D13` has only 109.)
+(Our analysis: 28 samples, 68,125 cells in total; `Healthy_D13` has only 109.)
 
 ---
 
@@ -265,7 +265,7 @@ The number of different genes with at least one UMI in the cell. It goes up and 
 
 - *Too low:* very little information; the cell cannot be placed reliably in a cluster.
 - *Very high (not filtered here):* a droplet with **two** cells (a doublet) can have unusually many genes and UMIs. Some analyses also remove cells above a maximum; we do not, but keep this in mind when a small cluster has markers of two cell types.
-- *Note:* in Session 1, `CreateSeuratObject(..., min.cells = 3, min.features = 100)` already dropped cells with fewer than 100 genes. It then also dropped genes found in fewer than 3 cells of that sample, so a few cells end up just under 100 genes. That is why this rule still removes a handful of cells (11 in the demo run). It matters more if you choose a higher threshold.
+- *Note:* in Session 1, `CreateSeuratObject(..., min.cells = 3, min.features = 100)` already dropped cells with fewer than 100 genes. It then also dropped genes found in fewer than 3 cells of that sample, so a few cells end up just under 100 genes. That is why this rule still removes a handful of cells (11 in our analysis). It matters more if you choose a higher threshold.
 
 **3. `percent.mt`: % of UMIs from mitochondrial genes (rule: at most `MAX_MT`).**
 Mitochondria have their own small genome; its genes start with `MT-` (for example `MT-CO1`, `MT-ND1`).
@@ -314,7 +314,7 @@ fail_table
 3 mito % > 10          7989             11.7
 ```
 
-(Demo run.) Almost all failing cells fail the mitochondrial rule: 11.7% of all cells have more than 10% mitochondrial UMIs. Only 26 cells have too few UMIs or genes.
+(Our analysis.) Almost all failing cells fail the mitochondrial rule: 11.7% of all cells have more than 10% mitochondrial UMIs. Only 26 cells have too few UMIs or genes.
 
 ### (c) Apply the rules one at a time
 
@@ -348,7 +348,7 @@ Each `subset` keeps only the cells that pass one rule, and `ncol(seurat_obj)` co
   mito % <= 10      60117                 7982
 ```
 
-(Demo run.) The UMI and gene rules remove almost nothing: Cell Ranger already left out most empty droplets. The mitochondrial rule removes almost all of the 8,008 cells (12%). In (b), 7,989 cells failed the mitochondrial rule; here it removes 7,982, because 7 of those cells had already been removed by the UMI or gene rule.
+(Our analysis.) The UMI and gene rules remove almost nothing: Cell Ranger already left out most empty droplets. The mitochondrial rule removes almost all of the 8,008 cells (12%). In (b), 7,989 cells failed the mitochondrial rule; here it removes 7,982, because 7 of those cells had already been removed by the UMI or gene rule.
 
 **How to read it.** Compare with (b). The numbers can differ: a cell with few UMIs often also has few genes, so once the UMI rule has removed it, the gene rule finds nothing more to remove. The rule that removes the most cells is the one to check most carefully: is it removing damaged cells, or a real cell type?
 
@@ -380,9 +380,9 @@ write.csv(filter_table, "../tables/s2_cells_before_after_filter.csv", row.names 
     ...
 ```
 
-(Demo run with the paper's thresholds: 68,125 cells before, 60,117 after, 88.2% kept. Full table: `../tables/s2_cells_before_after_filter.csv`.)
+(Our analysis with the paper's thresholds: 68,125 cells before, 60,117 after, 88.2% kept. Full table: `../tables/s2_cells_before_after_filter.csv`.)
 
-**How to read it.** Most samples should keep most of their cells: in the demo run, every sample kept 75–97%. The samples that lost the most were lesional and non-lesional lupus samples (`Lupus-Les_D4` 75%, `Lupus-Les_D2` 79%, `Lupus-NonLes_D3` 79%, `Lupus-NonLes_D2` 80%). A sample that loses many cells had many damaged or empty-looking cells: check its `percent.mt` violin from Session 1, and think about how hard that skin sample was to dissociate.
+**How to read it.** Most samples should keep most of their cells: in our analysis, every sample kept 75–97%. The samples that lost the most were lesional and non-lesional lupus samples (`Lupus-Les_D4` 75%, `Lupus-Les_D2` 79%, `Lupus-NonLes_D3` 79%, `Lupus-NonLes_D2` 80%). A sample that loses many cells had many damaged or empty-looking cells: check its `percent.mt` violin from Session 1, and think about how hard that skin sample was to dissociate.
 
 ---
 
@@ -480,7 +480,7 @@ seurat_obj <- ScaleData(seurat_obj)
 [19] "EREG"     "KRT77"   
 ```
 
-(Demo run.) Most of these are cell-type genes: melanocytes (DCT, TYRP1, PMEL, MLANA), keratinocytes (KRT2, KRT15, KRT17, KRT77, SBSN, CALML5, HOPX), antigen-presenting myeloid cells (HLA-DPA1, HLA-DQA1, HLA-DPB1), and fibroblasts or vessel-associated cells (PTGDS, APOD). There are no mitochondrial (`MT-`) or ribosomal (`RPL`, `RPS`) genes: a good sign for the QC.
+(Our analysis.) Most of these are cell-type genes: melanocytes (DCT, TYRP1, PMEL, MLANA), keratinocytes (KRT2, KRT15, KRT17, KRT77, SBSN, CALML5, HOPX), antigen-presenting myeloid cells (HLA-DPA1, HLA-DQA1, HLA-DPB1), and fibroblasts or vessel-associated cells (PTGDS, APOD). There are no mitochondrial (`MT-`) or ribosomal (`RPL`, `RPS`) genes: a good sign for the QC.
 
 **How to read it.** You should recognise cell-type genes here (for example keratins in keratinocytes, collagens in fibroblasts, immune genes). If the list were full of mitochondrial or ribosomal genes, QC would need another look.
 
@@ -509,7 +509,7 @@ ggsave("../figures/s2_elbow.png", p, width = 6, height = 4, bg = "white")
 
 ![Elbow plot](assets/scrnaseq-cells-to-cell-types/s2_elbow.png)
 
-**How to read it.** The y-axis is how much variation each PC explains. The curve drops fast and then becomes flat (the "elbow"). In the demo run it drops steeply until about PC 9 and flattens slowly after PC 20. PCs after the elbow add little. The paper used 30 PCs; we use `N_PCS <- 30` too (set in the settings; if you change it, run the steps after this one again). Using a few more PCs than the elbow is usually safe; using too few can merge cell types.
+**How to read it.** The y-axis is how much variation each PC explains. The curve drops fast and then becomes flat (the "elbow"). In our analysis it drops steeply until about PC 9 and flattens slowly after PC 20. PCs after the elbow add little. The paper used 30 PCs; we use `N_PCS <- 30` too (set in the settings; if you change it, run the steps after this one again). Using a few more PCs than the elbow is usually safe; using too few can merge cell types.
 
 ---
 
@@ -526,7 +526,7 @@ ggsave("../figures/s2_umap_before_harmony.png", p, width = 16, height = 6, bg = 
 
 ![UMAP before Harmony, by sample (left) and condition (right)](assets/scrnaseq-cells-to-cell-types/s2_umap_before_harmony.png)
 
-**How to read it.** In the demo run, the major cell groups are already separate before correction, and most groups contain cells from many samples. Inside the large keratinocyte group (bottom), cells partly form sample-specific patches. If one group of cells splits into pieces that each come mostly from one sample, that is a **batch effect**: each sample was processed and sequenced on its own. Some separation by condition can be real biology (for example interferon-activated keratinocytes in lupus skin). Distances between far-apart groups in a UMAP do not mean much; look at which cells are together.
+**How to read it.** In our analysis, the major cell groups are already separate before correction, and most groups contain cells from many samples. Inside the large keratinocyte group (bottom), cells partly form sample-specific patches. If one group of cells splits into pieces that each come mostly from one sample, that is a **batch effect**: each sample was processed and sequenced on its own. Some separation by condition can be real biology (for example interferon-activated keratinocytes in lupus skin). Distances between far-apart groups in a UMAP do not mean much; look at which cells are together.
 
 ---
 
@@ -548,7 +548,7 @@ ggsave("../figures/s2_umap_split_by_condition.png", p, width = 15, height = 5, b
 
 ![UMAP after Harmony, by sample (left) and condition (right)](assets/scrnaseq-cells-to-cell-types/s2_umap_after_harmony.png)
 
-**How to read it.** Samples should now be mixed inside each group of cells; in the demo run, the sample-specific patches in the keratinocyte group are much smaller. Check that known biology is still visible: correction that is too strong can also remove real differences.
+**How to read it.** Samples should now be mixed inside each group of cells; in our analysis, the sample-specific patches in the keratinocyte group are much smaller. Check that known biology is still visible: correction that is too strong can also remove real differences.
 
 ![UMAP after Harmony, one panel per condition](assets/scrnaseq-cells-to-cell-types/s2_umap_split_by_condition.png)
 
@@ -574,7 +574,7 @@ ggsave("../figures/s2_umap_clusters.png", p, width = 8, height = 7, bg = "white"
 
 **Why.** `FindNeighbors` finds, for every cell, the most similar other cells (in the Harmony space). `FindClusters` cuts this network into groups of cells that are more connected to each other than to the rest. `resolution` controls the size: lower = fewer, bigger clusters; higher = more, smaller clusters. The paper used 0.5 (`RESOLUTION <- 0.5` in the settings).
 
-`FindClusters` first prints a short report. In the demo run: `Number of nodes: 60024` (cells), `Number of communities: 26` (clusters). "Louvain" is the name of the clustering method; "modularity" (0.94) measures how well the network splits into groups (closer to 1 = clearer groups).
+`FindClusters` first prints a short report. In our analysis: `Number of nodes: 60024` (cells), `Number of communities: 26` (clusters). "Louvain" is the name of the clustering method; "modularity" (0.94) measures how well the network splits into groups (closer to 1 = clearer groups).
 
 **Output.** Number of cells in each cluster (`../tables/s2_cells_per_cluster.csv`):
 
@@ -608,7 +608,7 @@ ggsave("../figures/s2_umap_clusters.png", p, width = 8, height = 7, bg = "white"
 26      25   194
 ```
 
-(Demo run: 26 clusters, numbered 0 to 25; the paper also had 26. Seurat numbers clusters from the largest to the smallest.)
+(Our analysis: 26 clusters, numbered 0 to 25; the paper also had 26. Seurat numbers clusters from the largest to the smallest.)
 
 ![UMAP with cluster numbers](assets/scrnaseq-cells-to-cell-types/s2_umap_clusters.png)
 
@@ -641,7 +641,7 @@ write.csv(top10, "../tables/s2_cluster_markers_top10.csv", row.names = FALSE)
 
 `JoinLayers` first, because marker tests need all counts in one table.
 
-`good_markers` keeps genes that are significant (`p_val_adj < 0.05`) and expressed in at least half of the cluster's cells (`pct.1 >= TOP_MIN_PCT`). `top10` then keeps the 10 genes with the highest fold change (`avg_log2FC`) for each cluster. **Why the extra filter?** The genes with the highest fold change are often rare genes found in only a few cells of the cluster (tiny dots in the dot plot). In a first demo run without the filter, the top fold-change genes of cluster 0 were CLCA4 and CYP1A1, found in few cells; with the filter they are CHP2, KRT1 and F2RL1, expressed in most cells of the cluster.
+`good_markers` keeps genes that are significant (`p_val_adj < 0.05`) and expressed in at least half of the cluster's cells (`pct.1 >= TOP_MIN_PCT`). `top10` then keeps the 10 genes with the highest fold change (`avg_log2FC`) for each cluster. **Why the extra filter?** The genes with the highest fold change are often rare genes found in only a few cells of the cluster (tiny dots in the dot plot). In a first run without the filter, the top fold-change genes of cluster 0 were CLCA4 and CYP1A1, found in few cells; with the filter they are CHP2, KRT1 and F2RL1, expressed in most cells of the cluster.
 
 **Output.** `../tables/s2_cluster_markers_top10.csv`, columns: `p_val`, `avg_log2FC`, `pct.1` (% of cells in the cluster with the gene), `pct.2` (% in all other cells), `p_val_adj`, `cluster`, `gene`.
 
@@ -656,7 +656,7 @@ write.csv(top10, "../tables/s2_cluster_markers_top10.csv", row.names = FALSE)
    CD3E       1       7.86 0.614 0.007   5.4e-78
 ```
 
-(Demo run. Example: KRT1 is in 99.7% of cluster 0's cells and 30.3% of all other cells: cluster 0 is spinous keratinocytes. CD3 genes are in more than half of cluster 1's cells and almost no other cells: T cells.)
+(Our analysis. Example: KRT1 is in 99.7% of cluster 0's cells and 30.3% of all other cells: cluster 0 is spinous keratinocytes. CD3 genes are in more than half of cluster 1's cells and almost no other cells: T cells.)
 
 ```r
 top3 <- do.call(rbind, lapply(split(good_markers, good_markers$cluster),
@@ -744,7 +744,7 @@ head(FindMarkers(seurat_obj, ident.1 = "9", ident.2 = "10", only.pos = TRUE), 20
 
 **Output.**
 
-Demo run, with `CHECK_CLUSTERS <- c("9", "18", "25")`. (a) Top genes of the unclear clusters (first 5 of 10 per cluster shown):
+Our analysis, with `CHECK_CLUSTERS <- c("9", "18", "25")`. (a) Top genes of the unclear clusters (first 5 of 10 per cluster shown):
 
 ```text
    cluster     gene pct.1 pct.2 avg_log2FC
@@ -809,7 +809,7 @@ Demo run, with `CHECK_CLUSTERS <- c("9", "18", "25")`. (a) Top genes of the uncl
   25    20.6     17.5        61.9
 ```
 
-**What the checks show in the demo run.**
+**What the checks show in our analysis.**
 
 - **No cluster comes from one sample.** The biggest sample gives at most 38% of a cluster (cluster 16, mostly `Lupus-NonLes_D1`, the largest sample with 12% of all cells). So no cluster is just one sample's technical effect.
 - **Cluster 14 (KRT6, KRT16, S100A8/9) is 64% lesional**, while only 23.5% of all cells are lesional. This is a disease-related keratinocyte **state**, not an error: a good example of a cluster that matters for the biology.
@@ -819,18 +819,18 @@ Demo run, with `CHECK_CLUSTERS <- c("9", "18", "25")`. (a) Top genes of the uncl
 
 ![QC numbers per cluster](assets/scrnaseq-cells-to-cell-types/s2_qc_violin_by_cluster.png)
 
-**How to read it.** One violin per cluster. Compare each unclear cluster with clusters of the same cell type. In the demo run, cluster 18 has far fewer genes and UMIs than the other basal keratinocyte clusters (2 and 16), and cluster 25 has more genes and UMIs than the other fibroblast clusters (3, 6, 12). Cluster 23 (red blood cells) has very few genes: red blood cells have almost no RNA except hemoglobin. Some other small clusters (19, 20, 21, 24) also have few genes but clear markers; they are worth a second look, but few genes alone is not a reason to remove a cluster. `percent.mt` stops at 10 everywhere because of our filter.
+**How to read it.** One violin per cluster. Compare each unclear cluster with clusters of the same cell type. In our analysis, cluster 18 has far fewer genes and UMIs than the other basal keratinocyte clusters (2 and 16), and cluster 25 has more genes and UMIs than the other fibroblast clusters (3, 6, 12). Cluster 23 (red blood cells) has very few genes: red blood cells have almost no RNA except hemoglobin. Some other small clusters (19, 20, 21, 24) also have few genes but clear markers; they are worth a second look, but few genes alone is not a reason to remove a cluster. `percent.mt` stops at 10 everywhere because of our filter.
 
 ![Genes for the unclear clusters on the UMAP](assets/scrnaseq-cells-to-cell-types/s2_featureplot_check_genes.png)
 
-**How to read it.** Each panel colors the cells by one gene (grey = not detected, blue = high). In the demo run:
+**How to read it.** Each panel colors the cells by one gene (grey = not detected, blue = high). In our analysis:
 
 - **RPLP1** (a ribosomal gene) is high in almost all cells, so it cannot mark one cluster: a "marker" like this suggests low quality, not a cell type.
 - **FLG** is only at the tip of the keratinocyte group (granular cells), and **SOX9** is mostly in the basal and follicular area.
 - **IFIT3** (an interferon gene) is in many cell types, not only in cluster 25. Interferon response is a feature of lupus skin in general, so interferon genes alone do not define a cell type.
 - **KRT14** and **KRT5** (keratinocyte genes) appear as scattered dots inside the fibroblast group: single cells with genes of two cell types, as expected for doublets.
 
-**The three unclear clusters in the demo run.**
+**The three unclear clusters in our analysis.**
 
 | Cluster | Evidence | Possible names |
 |---|---|---|
@@ -882,10 +882,10 @@ table(seurat_obj$cell_type, useNA = "ifany")
                    489                    977                  13897                   7433 
 ```
 
-(Demo run, with the annotation shown below. No `NA`: every cluster got a name.)
+(Our analysis, with the annotation shown below. No `NA`: every cluster got a name.)
 
 <details>
-<summary>The instructor's annotation of the demo run (open after you made your own)</summary>
+<summary>The instructor's annotation from our analysis (open after you made your own)</summary>
 
 | Cluster | Name | Main evidence |
 |---|---|---|
@@ -919,7 +919,7 @@ ggsave("../figures/s2_umap_cell_types.png", p, width = 10, height = 7, bg = "whi
 
 ![UMAP with cell-type names](assets/scrnaseq-cells-to-cell-types/s2_umap_cell_types.png)
 
-**How to read it.** Compare with Figure 1 of the paper (10 major cell types; keratinocytes are the largest group, about 25,000 cells, then fibroblasts, about 8,600). In the demo run, all keratinocyte groups together (basal, spinous, granular, follicular?, cycling, activated, low quality?) have about 28,400 cells, fibroblasts about 10,700, then T cells (7,433) and endothelial cells (3,506). Your numbers differ a little from the paper because of the Cell Ranger version (introns counted) and your QC choices. B and plasma cells did not form their own cluster in the demo run.
+**How to read it.** Compare with Figure 1 of the paper (10 major cell types; keratinocytes are the largest group, about 25,000 cells, then fibroblasts, about 8,600). In our analysis, all keratinocyte groups together (basal, spinous, granular, follicular?, cycling, activated, low quality?) have about 28,400 cells, fibroblasts about 10,700, then T cells (7,433) and endothelial cells (3,506). Your numbers differ a little from the paper because of the Cell Ranger version (introns counted) and your QC choices. B and plasma cells did not form their own cluster in our analysis.
 
 ```r
 cells_per_type <- as.data.frame(table(sample = seurat_obj$sample, cell_type = seurat_obj$cell_type))
