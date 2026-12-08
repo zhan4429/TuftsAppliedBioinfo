@@ -162,23 +162,26 @@ cat mag_samplesheet.csv
 The forms need full paths, so print them:
 
 ```bash
-IG=/cluster/tufts/biocontainers/datasets/igenomes
+HUMAN=$REF/GRCh38.primary_assembly.genome.fa
 cat <<EOF
 taxprofiler  working directory:            $W/taxprofiler
              input:                        $W/samplesheet.csv
              databases:                    $W/databases.csv
              outdir:                       $W/taxprofiler/results
-             hostremoval_reference:        $IG/Homo_sapiens/NCBI/GRCh38/Sequence/WholeGenomeFasta/genome.fa
-             shortread_hostremoval_index:  $IG/Homo_sapiens/NCBI/GRCh38/Sequence/Bowtie2Index
+             hostremoval_reference:        $HUMAN
+             shortread_hostremoval_index:  $REF/GRCh38_bowtie2
 mag          working directory:            $W/mag
              input:                        $W/mag_samplesheet.csv
              outdir:                       $W/mag/results
-             igenomes_base:                $IG
+             host_fasta:                   $HUMAN
+             host_fasta_bowtie2index:      $REF/GRCh38_bowtie2
              checkm2_db:                   $(ls $SHARED/checkm2/CheckM2_database/*.dmnd)
 EOF
 ```
 
 Keep this output open: you will copy from it into the forms.
+
+Both pipelines remove human reads the same way: they align every read to the human genome, GRCh38 from GENCODE, and keep only the reads that do not align. Bowtie2 needs an index of the genome to align against. Building one for a whole human genome is slow, so it was built once for the class: the genome is `$REF/GRCh38.primary_assembly.genome.fa` and its index is in `$REF/GRCh38_bowtie2`. Without the index, every run would build its own.
 
 **Checkpoint 1.** Everyone has `samplesheet.csv`, `databases.csv`, `mag_samplesheet.csv` and the list of paths.
 
@@ -223,8 +226,7 @@ Back in **Interactive Apps**, choose **mag 5.5.0**. Fill in:
 | Which Nextflow executor should be used? | `slurm` |
 | Working directory | mag's `working directory` from your list |
 | **Input/output options** (tick) | `input` and `outdir` from your list |
-| **Reference genome options** (tick) | `igenomes_base` from your list, replacing the `s3://` address |
-| **Quality control for short reads options** (tick) | `host_genome`: `GRCh38` |
+| **Quality control for short reads options** (tick) | `host_fasta` and `host_fasta_bowtie2index` from your list |
 | **Taxonomic profiling options** (tick) | `skip_gtdbtk`: `true` |
 | **Assembly options** (tick) | `skip_spades`: `true`; `skip_spadeshybrid`: `true` |
 | **Gene prediction and annotation options** (tick) | `skip_prokka`: `true` |
@@ -233,7 +235,7 @@ Back in **Interactive Apps**, choose **mag 5.5.0**. Fill in:
 
 Leave everything else at its default and click **Launch**.
 
-`igenomes_base` points the pipeline at the cluster's copy of the human genome; left at its `s3://` default, it would try to fetch the genome from the internet. The skipped steps are the slow or unneeded ones: the SPAdes assembler, GTDB-Tk's taxonomy (its database is over 100 GB), Prokka's gene annotation, and four of the six binners. Each binner runs separately on every assembly, and two are enough to compare. CheckM2 replaces BUSCO as the bin check.
+`host_fasta` and its index are the same human genome taxprofiler uses. Leave **Reference genome options** unticked: with `host_fasta` set, the pipeline never reads `igenomes_base`. The skipped steps are the slow or unneeded ones: the SPAdes assembler, GTDB-Tk's taxonomy (its database is over 100 GB), Prokka's gene annotation, and four of the six binners. Each binner runs separately on every assembly, and two are enough to compare. CheckM2 replaces BUSCO as the bin check.
 
 What remains is the mag table in **The Two Pipelines**. It runs for hours, so you will read it after class.
 
