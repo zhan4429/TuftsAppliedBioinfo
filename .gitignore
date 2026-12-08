@@ -244,3 +244,6 @@ work/
 .conda/
 venv/
 .venv/
+Claude outputs/build_cellranger_ref_GRCh38_v49.sh
+.gitignore
+Claude outputs/GSE186476_samples.csv

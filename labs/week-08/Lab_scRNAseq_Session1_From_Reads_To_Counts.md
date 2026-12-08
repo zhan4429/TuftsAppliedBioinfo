@@ -1,4 +1,4 @@
-# scRNA-seq module I: From Reads To Counts
+# scRNA-seq: From Reads To Counts
 
 Applied Bioinformatics - Tufts University Department of Biology
 
@@ -28,10 +28,10 @@ Do not work on a login node: it is shared by everyone and is not for analysis. T
 - **VS Code in OnDemand:** <https://ondemand-prod.pax.tufts.edu/> > **Interactive Apps** > **VS Code**; ask for **4 cores, 16 GB memory, 3 hours**, partition `batch`; **Launch**, then **Connect to VS Code**, then **Terminal > New Terminal**.
 - **Interactive terminal (srun)**, from a terminal on the login node:
 
-  ```bash
-  srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=4 \
-    --mem=16G --time=03:00:00 --pty bash
-  ```
+```bash
+srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=4 \
+  --mem=16G --time=03:00:00 --pty bash
+```
 
 Check where you are:
 
@@ -39,7 +39,7 @@ Check where you are:
 hostname                      # must NOT say login-p0x
 ```
 
-**For R (Part 3):** start the **RStudio** app in OnDemand (**Interactive Apps** > **RStudio**) with **4 cores, 16 GB memory, 3 hours**. In Part 3, R loads about 70,000 cells from 28 samples (about 8 GB of memory). You can start RStudio now so it is ready when you reach Part 3. (Part 3 explains another way to run R.)
+**For R (Part 3):** start the **RStudio** app in OnDemand (**Interactive Apps** > **RStudio**) with **R version 4.6.2, 4 cores, 16 GB memory, 3 hours**. In Part 3, R loads about 70,000 cells from 28 samples (about 8 GB of memory). You can start RStudio now so it is ready when you reach Part 3. (Part 3 explains another way to run R.) We use **R 4.6.2** with **Seurat 5.5.0** (in the RStudio app, choose R version 4.6.2; in a terminal or a job, use `module load r/4.6.2`).
 
 Your Cell Ranger run in Part 1 is a separate job (`sbatch`) with its own cores and memory, so it does not use these sessions.
 
@@ -302,7 +302,7 @@ Use RStudio today. Running R as a job is useful later, once your script works an
 
 - **which resources to reserve:** the `#SBATCH` lines ask for cores, memory and time; without them you get the small default, which is too little for 70,000 cells;
 - **where messages go:** `--output` and `--error` save what R prints, so you can read it after the job ends;
-- **which software to load:** `module load r` makes sure R is available in the job, so it works the same no matter what was loaded in your terminal;
+- **which software to load:** `module load r/4.6.2` makes sure R is available in the job, so it works the same no matter what was loaded in your terminal;
 - **what to run:** `Rscript s1_03_load_and_qc.R`.
 
 `sbatch` is made for shell scripts like this one; the usual way to run R in a job is a small shell script that calls `Rscript`. Keeping the two apart also means the same R script works in both ways: line by line in RStudio, or as a job. This is the same pattern as the Cell Ranger script: SLURM lines on top, then the command.
@@ -310,7 +310,7 @@ Use RStudio today. Running R as a job is useful later, once your script works an
 How to run it as a job (from a terminal, in your scripts folder):
 
 ```bash
-cat s1_03_load_and_qc_job.sh          # loads R (module load r) and runs: Rscript s1_03_load_and_qc.R
+cat s1_03_load_and_qc_job.sh          # loads R (module load r/4.6.2) and runs: Rscript s1_03_load_and_qc.R
 sbatch s1_03_load_and_qc_job.sh
 squeue -u $USER
 # when the job is finished:
@@ -421,7 +421,7 @@ UMIs went down less than reads (−59% vs −74%), because at higher depth more 
 2. Cell Ranger turns reads into a genes × cells count table; the reference decides which genes exist.
 3. Check QC per sample before analysis: cells, genes per cell, and mitochondrial %.
 
-## Homework (before Week 9 Session 1)
+## Homework (before Session 2)
 
 - **Run Cell Ranger on one full sample.** Full FASTQs are kept for 3 samples in `$DATA/raw_fastq/`. Choose one and write its name in `SAMPLE=` in the script:
 
@@ -432,10 +432,10 @@ UMIs went down less than reads (−59% vs −74%), because at higher depth more 
   | `Healthy_D02` | healthy | 118 million | longest run |
 
 
-  ```bash
-  cat s1_04_cellranger_full.sh      # read it: what is different from s1_02?
-  sbatch s1_04_cellranger_full.sh
-  ```
+```bash
+cat s1_04_cellranger_full.sh      # read it: what is different from s1_02?
+sbatch s1_04_cellranger_full.sh
+```
 
   It takes several hours, so submit it early. **Always start early and plan ahead:** if the whole class submits large jobs at the same time, jobs wait in the queue, and cores, memory and cluster availability (for example maintenance) may limit when your job runs. A job submitted the night before the deadline may not finish in time. When it is done, compare your `metrics_summary.csv` with the instructor's full run of the same sample (`$DATA/cellranger_full/<sample>/outs/`): do your numbers match? If you chose Lupus-NonLes_D6, also compare with your 10-million-read run from class.
 
