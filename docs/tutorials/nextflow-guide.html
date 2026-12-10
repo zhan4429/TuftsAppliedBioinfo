@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Nextflow fundamentals on the Tufts HPC for Applied Bioinformatics, Tufts University.">
+    <title>Nextflow fundamentals on the Tufts HPC | Applied Bioinformatics</title>
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="../assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../styles.css">
+    <script src="../assets/lab-code-copy.js" defer></script>
+  </head>
+  <body class="doc-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="institution-bar">
+      <div class="wrap">
+        <a href="https://www.tufts.edu">Tufts University</a>
+        <span>Department of Biology</span>
+      </div>
+    </div>
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a class="site-title" href="../index.html">Applied Bioinformatics</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="../index.html#labs">Schedule</a>
+          <a href="../readings/index.html">Readings</a>
+          <a href="../index.html#setup">Setup</a>
+          <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main class="lab-main wrap" id="main">
+      <div class="lab-shell">
+        <aside class="lab-toc" aria-label="Table of contents">
+          <a class="back-link" href="../index.html#setup">Back to setup and tutorials</a>
+          <details class="toc-details" open>
+            <summary>On this page</summary>
+            <nav>
+            <a class="toc-level-2" href="#start-with-the-big-picture">Start with the big picture</a>
+            <a class="toc-level-3" href="#five-words-you-will-meet">Five words you will meet</a>
+            <a class="toc-level-2" href="#prepare-your-workspace">Prepare your workspace</a>
+            <a class="toc-level-3" href="#download-the-example-data">Download the example data</a>
+            <a class="toc-level-2" href="#begin-with-a-bash-loop">Begin with a Bash loop</a>
+            <a class="toc-level-2" href="#connect-the-steps-with-nextflow">Connect the steps with Nextflow</a>
+            <a class="toc-level-3" href="#the-pipeline-main-nf">The pipeline: main.nf</a>
+            <a class="toc-level-3" href="#the-configuration-nextflow-config">The configuration: nextflow.config</a>
+            <a class="toc-level-2" href="#choose-where-tasks-run">Choose where tasks run</a>
+            <a class="toc-level-3" href="#local-everything-inside-one-allocation">Local: everything inside one allocation</a>
+            <a class="toc-level-3" href="#slurm-a-separate-job-for-each-task">Slurm: a separate job for each task</a>
+            <a class="toc-level-3" href="#requested-and-allocated-resources">Requested and allocated resources</a>
+            <a class="toc-level-3" href="#submit-the-examples">Submit the examples</a>
+            <a class="toc-level-2" href="#publish-outputs-with-publishdir">Publish outputs with publishDir</a>
+            <a class="toc-level-2" href="#find-your-results">Find your results</a>
+            <a class="toc-level-2" href="#resume-and-troubleshoot">Resume and troubleshoot</a>
+            <a class="toc-level-3" href="#resume">Resume</a>
+            <a class="toc-level-3" href="#read-the-run-history">Read the run history</a>
+            <a class="toc-level-3" href="#follow-a-failure-to-its-task-folder">Follow a failure to its task folder</a>
+            <a class="toc-level-3" href="#one-dash-or-two">One dash or two?</a>
+            <a class="toc-level-2" href="#save-your-work-then-clean-up">Save your work, then clean up</a>
+            <a class="toc-level-2" href="#keep-learning">Keep learning</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="lab-article">
+          <header class="lab-hero">
+            <p class="lab-label">Tutorial</p>
+            <h1>Nextflow fundamentals on the Tufts HPC</h1>
+          </header>
+          <p>From a Bash loop to a reproducible workflow on the Tufts HPC cluster.</p>
+<blockquote>This guide is for Applied Bioinformatics students and for anyone using the Tufts HPC. Course students will meet Nextflow in several labs; work through this guide once and those labs will make sense. When you are done, continue with the <a href="nf-core-guide.md">nf-core guide</a>.</blockquote>
+<hr>
+<h2 id="start-with-the-big-picture">Start with the big picture</h2>
+<p>You already know how to run a tool. A workflow manager helps you connect tools, track their inputs and outputs, and pick up where you left off.</p>
+<p>In this guide you run the same analysis three ways: a <strong>Bash loop</strong>, <strong>Nextflow inside one allocation</strong>, and <strong>Nextflow submitting Slurm jobs</strong>. The tools and the input data stay the same.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Step</th>
+<th>What it does</th>
+<th>What comes out</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><strong>fastp</strong></td>
+<td>Trim and filter reads</td>
+<td>Trimmed FASTQ files, JSON and HTML reports</td>
+</tr>
+<tr>
+<td><strong>FastQC</strong></td>
+<td>Check the trimmed reads</td>
+<td>ZIP and HTML quality reports</td>
+</tr>
+<tr>
+<td><strong>MultiQC</strong></td>
+<td>Combine the QC reports</td>
+<td>One HTML summary</td>
+</tr>
+</tbody>
+</table></div>
+<p>Nextflow describes this as a <strong>dataflow</strong>: FastQC on a file starts as soon as that file&#x27;s trimmed reads are ready, and MultiQC waits for every report, including the JSON files from fastp.</p>
+<h3 id="five-words-you-will-meet">Five words you will meet</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Word</th>
+<th>Meaning in this example</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><strong>Process</strong></td>
+<td>A tool step, such as <code>FASTP</code> or <code>FASTQC</code></td>
+</tr>
+<tr>
+<td><strong>Task</strong></td>
+<td>One execution of a process, for one input</td>
+</tr>
+<tr>
+<td><strong>Channel</strong></td>
+<td>A stream of files or values connecting steps</td>
+</tr>
+<tr>
+<td><strong>Workflow</strong></td>
+<td>The block that connects processes and channels</td>
+</tr>
+<tr>
+<td><strong>Executor</strong></td>
+<td>Where tasks run: inside one allocation, or as separate Slurm jobs</td>
+</tr>
+</tbody>
+</table></div>
+<p>Nextflow and Snakemake both run HPC workflows with containers or modules. Nextflow connects processes through channels in a Groovy-based language; Snakemake connects rules through input and output files in Python. This course uses Nextflow, because the nf-core pipelines are built on it.</p>
+<hr>
+<h2 id="prepare-your-workspace">Prepare your workspace</h2>
+<p>Everything runs on compute nodes through <code>sbatch</code>. The login node is only for editing files and submitting jobs.</p>
+<p>Choose a working directory:</p>
+<pre class="lab-code"><code class=" language-bash"># Applied Bioinformatics students:
+export COURSE=/cluster/tufts/c27sp1bio0196
+export NFDIR=&quot;$COURSE/$USER/nextflow-guide&quot;
+
+# Other Tufts HPC users: a directory in your lab&#x27;s storage instead, for example
+# export NFDIR=/cluster/tufts/&lt;your_lab&gt;/$USER/nextflow-guide
+
+mkdir -p &quot;$NFDIR/logs&quot; &amp;&amp; cd &quot;$NFDIR&quot;</code></pre>
+<p>Check that Nextflow is available, and its version:</p>
+<pre class="lab-code"><code class=" language-bash">module load nextflow
+nextflow -version</code></pre>
+<p>The nf-core pipelines used in this course need <strong>Nextflow 25.10.4 or later</strong>. If the default module is older, <code>module avail nextflow</code> lists the versions installed; load a newer one by name.</p>
+<h3 id="download-the-example-data">Download the example data</h3>
+<p><code>setup.sh</code> downloads eleven small FASTQ files from the nf-core test datasets, at a fixed revision so everyone gets identical files, and checks each one. A small download like this is fine on the login node.</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; setup.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+set -euo pipefail
+
+mkdir -p data
+cd data
+
+# A fixed revision of the nf-core test dataset, so everyone gets identical files.
+base_url=https://raw.githubusercontent.com/nf-core/test-datasets/cad884e7fbe5617dcd55bdd07d9ddf65b54febe4/testdata/GSE110004
+
+for file in SRR635{7070..7076}_1.fastq.gz SRR635{7070,7071,7072,7076}_2.fastq.gz; do
+    if [[ ! -s &quot;$file&quot; ]]; then
+        curl -fL --retry 3 &quot;$base_url/$file&quot; -o &quot;$file.part&quot;
+        gzip -t &quot;$file.part&quot;
+        mv &quot;$file.part&quot; &quot;$file&quot;
+    fi
+    gzip -t &quot;$file&quot;
+done
+ls -lh
+EOF
+
+bash setup.sh</code></pre>
+<p>The script stops if a download or a compressed-file check fails, and skips files it already has, so running it again is safe.</p>
+<blockquote><strong>A teaching example, one file at a time.</strong> The download is seven R1 files and four R2 files: 11 files, not 11 biological samples. We process each file independently in single-end mode, so the outputs are <strong>not synchronised paired-end reads</strong>. For real paired-end data, run fastp on both mates together with <code>-i/-I/-o/-O</code>.</blockquote>
+<p>Your workspace will hold:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Contents</th>
+<th>Folder</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Downloaded FASTQ</td>
+<td><code>data/</code></td>
+</tr>
+<tr>
+<td>Published reports</td>
+<td><code>results/</code></td>
+</tr>
+<tr>
+<td>Nextflow task files</td>
+<td><code>work/</code></td>
+</tr>
+<tr>
+<td>Slurm logs</td>
+<td><code>logs/</code></td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h2 id="begin-with-a-bash-loop">Begin with a Bash loop</h2>
+<p>The familiar version processes one FASTQ file at a time: trim, check quality, move on, then combine the reports.</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; qc_forloop.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+#SBATCH --job-name=qc_forloop
+#SBATCH --partition=batch
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
+#SBATCH --time=00:30:00
+#SBATCH --output=logs/%x_%j.out
+
+# One FASTQ at a time, in single-end mode. Resubmitting starts over from the first file.
+set -euo pipefail
+module purge
+module load fastp fastqc multiqc
+
+OUTDIR=results/forloop
+mkdir -p &quot;$OUTDIR/fastp&quot; &quot;$OUTDIR/fastqc&quot; &quot;$OUTDIR/multiqc&quot;
+
+for fq in data/*.fastq.gz; do
+    sample=$(basename &quot;$fq&quot; .fastq.gz)
+    echo &quot;Processing $sample&quot;
+    fastp -w 2 -i &quot;$fq&quot; \
+        -o &quot;$OUTDIR/fastp/${sample}.trimmed.fastq.gz&quot; \
+        -j &quot;$OUTDIR/fastp/${sample}.fastp.json&quot; \
+        -h &quot;$OUTDIR/fastp/${sample}.fastp.html&quot;
+    fastqc -t 2 -o &quot;$OUTDIR/fastqc&quot; &quot;$OUTDIR/fastp/${sample}.trimmed.fastq.gz&quot;
+done
+
+multiqc --force -o &quot;$OUTDIR/multiqc&quot; &quot;$OUTDIR/fastp&quot; &quot;$OUTDIR/fastqc&quot;
+EOF
+
+sbatch qc_forloop.sh</code></pre>
+<p>This works, and it is how most analyses start. Notice what it cannot do. Everything runs one file after another, even though the files are independent. If the job dies on file nine, resubmitting redoes files one to eight. And the script itself spells out every filename and the order of every step. Nextflow takes over all three.</p>
+<hr>
+<h2 id="connect-the-steps-with-nextflow">Connect the steps with Nextflow</h2>
+<p>A Nextflow pipeline is two files: <code>main.nf</code> says <em>what</em> to run, and <code>nextflow.config</code> says <em>how</em> and <em>where</em>.</p>
+<h3 id="the-pipeline-main-nf">The pipeline: <code>main.nf</code></h3>
+<pre class="lab-code"><code class=" language-bash">cat &gt; main.nf &lt;&lt;&#x27;EOF&#x27;
+// Read QC with Nextflow: fastp -&gt; FastQC -&gt; MultiQC
+
+params.fastq_dir = &#x27;data&#x27;
+params.outdir    = &#x27;results&#x27;
+
+// Each FASTQ file is processed on its own, in single-end mode.
+// The outputs are NOT synchronised paired-end reads.
+
+// Step 1: trim reads with fastp
+process FASTP {
+    tag &quot;${reads.simpleName}&quot;
+    cpus 2
+    memory &#x27;4 GB&#x27;
+    time &#x27;30m&#x27;
+    publishDir &quot;${params.outdir}/fastp&quot;, mode: &#x27;copy&#x27;
+
+    input:
+    path reads
+
+    output:
+    path &#x27;*.trimmed.fastq.gz&#x27;, emit: trimmed
+    path &#x27;*.fastp.json&#x27;,       emit: json
+    path &#x27;*.fastp.html&#x27;
+
+    script:
+    &quot;&quot;&quot;
+    fastp -w ${task.cpus} -i &quot;${reads.name}&quot; \\
+        -o &quot;${reads.simpleName}.trimmed.fastq.gz&quot; \\
+        -j &quot;${reads.simpleName}.fastp.json&quot; \\
+        -h &quot;${reads.simpleName}.fastp.html&quot;
+    &quot;&quot;&quot;
+}
+
+// Step 2: FastQC on the trimmed reads
+process FASTQC {
+    tag &quot;${reads.simpleName}&quot;
+    cpus 2
+    memory &#x27;4 GB&#x27;
+    time &#x27;30m&#x27;
+    publishDir &quot;${params.outdir}/fastqc&quot;, mode: &#x27;copy&#x27;
+
+    input:
+    path reads
+
+    output:
+    path &#x27;*_fastqc.zip&#x27;, emit: zip
+    path &#x27;*_fastqc.html&#x27;
+
+    script:
+    &quot;&quot;&quot;
+    fastqc -t ${task.cpus} &quot;${reads.name}&quot;
+    &quot;&quot;&quot;
+}
+
+// Step 3: combine every report with MultiQC
+process MULTIQC {
+    cpus 1
+    memory &#x27;4 GB&#x27;
+    time &#x27;30m&#x27;
+    publishDir &quot;${params.outdir}/multiqc&quot;, mode: &#x27;copy&#x27;
+
+    input:
+    path reports
+
+    output:
+    path &#x27;multiqc_report.html&#x27;
+
+    script:
+    &quot;&quot;&quot;
+    multiqc .
+    &quot;&quot;&quot;
+}
+
+workflow {
+    reads_ch = channel.fromPath(&quot;${params.fastq_dir}/*.fastq.gz&quot;, checkIfExists: true)
+
+    FASTP(reads_ch)
+    FASTQC(FASTP.out.trimmed)
+    MULTIQC(FASTP.out.json.mix(FASTQC.out.zip).collect(sort: true))
+}
+EOF</code></pre>
+<p>Each process declares its resources, inputs, outputs and command:</p>
+<ul>
+<li><code>path</code> stages an input file into the task&#x27;s own working directory.</li>
+<li><code>emit</code> names an output channel, so the workflow can refer to it.</li>
+<li><code>publishDir</code> copies the declared outputs into the results folder.</li>
+<li><code>${task.cpus}</code> passes the process&#x27;s CPU request to the tool, so the two always agree.</li>
+<li><code>cpus</code>, <code>memory</code> and <code>time</code> are the task&#x27;s request. On the cluster, each one is what Slurm reserves for that task.</li>
+<li><code>tag</code> labels each task in the log with its file name, so you can tell the eleven FASTP tasks apart.</li>
+</ul>
+<p>The <code>workflow</code> block is the connection map. <code>FASTP.out.trimmed</code> feeds FastQC. fastp&#x27;s JSON reports and FastQC&#x27;s ZIP reports feed MultiQC: <code>mix()</code> merges the two streams, and <code>collect(sort: true)</code> waits for every report and puts them in a stable order. Downstream steps take their inputs from channels, never from the results folder.</p>
+<blockquote><strong>Try it:</strong> which process runs only once? <strong>MultiQC.</strong> With 11 input files you get 11 FASTP tasks, 11 FASTQC tasks and one MultiQC task: <strong>23 tasks</strong> in total.</blockquote>
+<h3 id="the-configuration-nextflow-config">The configuration: <code>nextflow.config</code></h3>
+<pre class="lab-code"><code class=" language-bash">cat &gt; nextflow.config &lt;&lt;&#x27;EOF&#x27;
+// Software: every tool is an environment module on the Tufts HPC.
+// Nextflow runs `module load &lt;name&gt;` at the start of each task.
+process {
+    withName: &#x27;FASTP&#x27;   { module = &#x27;fastp&#x27; }
+    withName: &#x27;FASTQC&#x27;  { module = &#x27;fastqc&#x27; }
+    withName: &#x27;MULTIQC&#x27; { module = &#x27;multiqc&#x27; }
+}
+
+// Where tasks run. Choose one with -profile local or -profile slurm.
+profiles {
+    // Every task runs inside the single Slurm allocation that runs Nextflow.
+    local {
+        process.executor = &#x27;local&#x27;
+        executor {
+            cpus   = 4
+            memory = 12.GB
+        }
+    }
+    // Every task becomes its own Slurm job in the batch partition.
+    slurm {
+        process.executor = &#x27;slurm&#x27;
+        process.queue    = &#x27;batch&#x27;
+        executor {
+            queueSize       = 16
+            submitRateLimit = &#x27;10 sec&#x27;
+        }
+    }
+}
+EOF</code></pre>
+<p>Nextflow reads <code>nextflow.config</code> automatically from the directory you launch in.</p>
+<p><strong>Software.</strong> The <code>module</code> setting tells Nextflow to run <code>module load fastp</code> (and so on) at the start of each task, whether the task runs locally or as its own Slurm job. Each task loads only what it needs. To pin a version, name it: <code>module = &#x27;fastp/0.23.4&#x27;</code>, using a version listed by <code>module avail fastp</code>. Keeping software in the configuration, not in <code>main.nf</code>, means the same pipeline can run elsewhere with containers just by changing the configuration.</p>
+<p><strong>Profiles.</strong> A profile is a named block of settings you switch on with <code>-profile</code>. This file has two, one per way of running. You will meet the same idea in nf-core, where <code>-profile test,tufts</code> switches on a test dataset and the Tufts cluster settings.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Setting</th>
+<th>What it does</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>executor = &#x27;local&#x27;</code></td>
+<td>Tasks run inside the allocation that runs Nextflow</td>
+</tr>
+<tr>
+<td><code>executor.cpus</code>, <code>memory</code></td>
+<td>The budget the local tasks share; keep it inside the allocation</td>
+</tr>
+<tr>
+<td><code>executor = &#x27;slurm&#x27;</code></td>
+<td>Each task is submitted as its own Slurm job</td>
+</tr>
+<tr>
+<td><code>queue = &#x27;batch&#x27;</code></td>
+<td>The partition for those jobs</td>
+</tr>
+<tr>
+<td><code>queueSize = 16</code></td>
+<td>At most 16 task jobs queued or running at once</td>
+</tr>
+<tr>
+<td><code>submitRateLimit = &#x27;10 sec&#x27;</code></td>
+<td>One submission per ten seconds, so the scheduler is not flooded</td>
+</tr>
+</tbody>
+</table></div>
+<p>The <code>slurm</code> profile mirrors what the Tufts nf-core profile sets for nf-core pipelines.</p>
+<hr>
+<h2 id="choose-where-tasks-run">Choose where tasks run</h2>
+<p>The pipeline stays the same. The profile changes where its tasks run.</p>
+<h3 id="local-everything-inside-one-allocation">Local: everything inside one allocation</h3>
+<p>The launcher requests four CPUs and 16 GB, and the <code>local</code> profile lets tasks share four CPUs and 12 GB of it. The difference leaves room for Nextflow itself, which runs on Java. <strong>If you change <code>--cpus-per-task</code>, change <code>executor.cpus</code> to match.</strong></p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; qc_nextflow_local.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+#SBATCH --job-name=qc_nextflow_local
+#SBATCH --partition=batch
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=16G
+#SBATCH --time=01:00:00
+#SBATCH --output=logs/%x_%j.out
+
+set -euo pipefail
+module purge
+module load nextflow
+
+export NXF_OPTS=&#x27;-Xms512m -Xmx2g&#x27;
+
+nextflow run main.nf -profile local \
+    --outdir results/local -w work/local -resume -ansi-log false
+EOF</code></pre>
+<p>With four CPUs and two per task, two tasks run at a time.</p>
+<h3 id="slurm-a-separate-job-for-each-task">Slurm: a separate job for each task</h3>
+<p>Here the launcher only runs the Nextflow <strong>manager</strong>, which submits each fastp, FastQC and MultiQC task as its own Slurm job. The manager needs little CPU or memory, but it must outlive the whole pipeline, including time its tasks spend waiting in the queue.</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; qc_nextflow_slurm.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+#SBATCH --job-name=qc_nextflow_slurm
+#SBATCH --partition=batch
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=4G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/%x_%j.out
+
+set -euo pipefail
+module purge
+module load nextflow
+
+export NXF_OPTS=&#x27;-Xms512m -Xmx2g&#x27;
+
+nextflow run main.nf -profile slurm \
+    --outdir results/slurm -w work/slurm -ansi-log false
+EOF</code></pre>
+<h3 id="requested-and-allocated-resources">Requested and allocated resources</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Where it is set</th>
+<th>What it describes</th>
+<th>Local profile</th>
+<th>Slurm profile</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>#SBATCH</code> in the launcher</td>
+<td>The job that runs Nextflow</td>
+<td>Shared by all tasks</td>
+<td>Only the manager</td>
+</tr>
+<tr>
+<td><code>cpus</code>, <code>memory</code>, <code>time</code> in <code>main.nf</code></td>
+<td>One task</td>
+<td>A share of the launcher&#x27;s allocation</td>
+<td>That task&#x27;s own Slurm job</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>NXF_OPTS</code> caps the memory Nextflow&#x27;s Java process may use.</p>
+<h3 id="submit-the-examples">Submit the examples</h3>
+<p>From your workspace, submit them one at a time:</p>
+<pre class="lab-code"><code class=" language-bash">cd &quot;$NFDIR&quot;
+sbatch qc_nextflow_local.sh
+squeue -u &quot;$USER&quot;</code></pre>
+<p>When it finishes, submit the Slurm version and watch the task jobs appear and disappear:</p>
+<pre class="lab-code"><code class=" language-bash">sbatch qc_nextflow_slurm.sh
+squeue -u &quot;$USER&quot;</code></pre>
+<blockquote><strong>Why the Slurm launcher has no <code>-resume</code>.</strong> Nextflow keeps one run history per directory, shared by both profiles. With <code>-resume</code>, the Slurm run would find the local run&#x27;s finished tasks, reuse all 23, and submit nothing, which defeats the demonstration. Separate <code>-w</code> work folders do not separate the history.</blockquote>
+<hr>
+<h2 id="publish-outputs-with-publishdir">Publish outputs with publishDir</h2>
+<p>Tasks write their files under <code>work/</code>. <code>publishDir</code> exposes the declared outputs in a results folder. FASTP uses:</p>
+<pre class="lab-code"><code class=" language-groovy">publishDir &quot;${params.outdir}/fastp&quot;, mode: &#x27;copy&#x27;</code></pre>
+<p>With <code>--outdir results/local</code>, Nextflow creates <code>results/local/fastp/</code> when it publishes; no <code>mkdir</code> is needed.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Mode</th>
+<th>What appears in results</th>
+<th>Storage and cleanup</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>copy</code></td>
+<td>Independent copies</td>
+<td>Uses extra space; survives deleting <code>work/</code></td>
+</tr>
+<tr>
+<td><code>symlink</code> (default)</td>
+<td>Absolute symbolic links</td>
+<td>Little extra space; links break when <code>work/</code> is cleaned</td>
+</tr>
+<tr>
+<td><code>rellink</code></td>
+<td>Relative symbolic links</td>
+<td>Survives moving both folders together</td>
+</tr>
+<tr>
+<td><code>link</code></td>
+<td>Hard links</td>
+<td>Same filesystem only; survives deleting <code>work/</code></td>
+</tr>
+<tr>
+<td><code>move</code></td>
+<td>Files moved out of <code>work/</code></td>
+<td>Only for final outputs nothing downstream needs</td>
+</tr>
+<tr>
+<td><code>copyNoFollow</code></td>
+<td>Copies that keep symbolic links</td>
+<td>The links&#x27; targets must stay available</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Why this guide uses <code>copy</code>:</strong> the reports are small, and copies survive cleaning <code>work/</code>. With the default, <code>symlink</code>, cleaning <code>work/</code> would leave a results folder full of broken links.</p>
+<p>Publishing happens in the background. Pass outputs to later steps through channels, never by reading the results folder.</p>
+<hr>
+<h2 id="find-your-results">Find your results</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Route</th>
+<th>Combined report</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Bash loop</td>
+<td><code>results/forloop/multiqc/multiqc_report.html</code></td>
+</tr>
+<tr>
+<td>Nextflow local</td>
+<td><code>results/local/multiqc/multiqc_report.html</code></td>
+</tr>
+<tr>
+<td>Nextflow Slurm</td>
+<td><code>results/slurm/multiqc/multiqc_report.html</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The <code>fastp/</code> and <code>fastqc/</code> folders beside each <code>multiqc/</code> hold the individual reports. Open the HTML report through Open OnDemand (<strong>Files</strong>), or copy it to your computer.</p>
+<pre class="lab-code"><code class=" language-bash">ls results/*/multiqc/multiqc_report.html
+du -sh work results</code></pre>
+<p>A run that finished without errors still needs its reports checked: make sure they describe the eleven files you expected.</p>
+<hr>
+<h2 id="resume-and-troubleshoot">Resume and troubleshoot</h2>
+<h3 id="resume">Resume</h3>
+<p>Resubmit the local launcher. It includes <code>-resume</code>, so all 23 tasks come back as <code>Cached</code> and nothing reruns. Change one input file, or the command in one process, and only the affected tasks run again.</p>
+<p>Resume needs <strong>both</strong> <code>.nextflow/</code> (the record of past tasks) and <code>work/</code> (their outputs). The published results alone are not enough. Changed inputs, scripts or software versions make tasks run again.</p>
+<p>To resume a run other than the most recent one, give its name: <code>-resume RUN_NAME</code>, using a name from <code>nextflow log</code>.</p>
+<h3 id="read-the-run-history">Read the run history</h3>
+<p>From your workspace:</p>
+<pre class="lab-code"><code class=" language-bash">module load nextflow
+nextflow log
+nextflow log last -f name,status,exit,workdir</code></pre>
+<p><code>last</code> is the most recent run launched in this directory, whether it succeeded or failed; after switching between the two launchers, check <code>nextflow log</code> to see which that is. <code>-f</code> chooses columns: <code>name</code> is the task, <code>status</code> its state, <code>exit</code> its exit code (<code>0</code> is success), and <code>workdir</code> its task directory.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>Shows</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>nextflow log</code></td>
+<td>Every run: names, session IDs, status</td>
+</tr>
+<tr>
+<td><code>nextflow log last</code></td>
+<td>Task directories of the latest run</td>
+</tr>
+<tr>
+<td><code>nextflow log RUN_NAME</code></td>
+<td>Task directories of one particular run</td>
+</tr>
+<tr>
+<td><code>nextflow log -quiet</code></td>
+<td>Run names only</td>
+</tr>
+<tr>
+<td><code>nextflow log -l</code></td>
+<td>The fields you can pass to <code>-f</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Only the failed tasks of the latest run:</p>
+<pre class="lab-code"><code class=" language-bash">nextflow log last -F &quot;status == &#x27;FAILED&#x27;&quot; -f name,status,exit,workdir</code></pre>
+<p><strong>Lowercase <code>-f</code> chooses fields; uppercase <code>-F</code> filters tasks.</strong> A run that failed before any task started has no tasks to show; read <code>.nextflow.log</code> instead.</p>
+<h3 id="follow-a-failure-to-its-task-folder">Follow a failure to its task folder</h3>
+<p>Start with the launcher&#x27;s log in <code>logs/</code> and with <code>.nextflow.log</code>. The error names the failed task and its work directory. In that directory:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>File</th>
+<th>What to look for</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>.command.sh</code></td>
+<td>The exact command the task ran</td>
+</tr>
+<tr>
+<td><code>.command.err</code></td>
+<td>The tool&#x27;s error messages</td>
+</tr>
+<tr>
+<td><code>.command.log</code></td>
+<td>Everything the task printed</td>
+</tr>
+<tr>
+<td><code>.exitcode</code></td>
+<td>The task&#x27;s exit status</td>
+</tr>
+<tr>
+<td><code>.command.run</code></td>
+<td>The wrapper: module loading, staging, resources</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Symptom</th>
+<th>Usual cause and fix</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Exit code <code>127</code>, &quot;command not found&quot;</td>
+<td>The module did not load. Check its name with <code>module avail &lt;tool&gt;</code> and the <code>module</code> line in <code>nextflow.config</code></td>
+</tr>
+<tr>
+<td>Exit code <code>137</code> or <code>OUT_OF_MEMORY</code></td>
+<td>The task exceeded its <code>memory</code>. Raise it in <code>main.nf</code> and resume</td>
+</tr>
+<tr>
+<td>Exit code <code>140</code>, or the task timed out</td>
+<td>The task exceeded its <code>time</code>. Raise it and resume</td>
+</tr>
+<tr>
+<td>Slurm refuses the task jobs</td>
+<td>A request exceeds the partition&#x27;s limits; check the <code>cpus</code>, <code>memory</code> and <code>time</code> directives</td>
+</tr>
+<tr>
+<td>The manager job hits its time limit</td>
+<td>Raise <code>--time</code> in the launcher and resubmit with <code>-resume</code></td>
+</tr>
+<tr>
+<td>A tool cannot open an input that exists</td>
+<td>Rare with modules; add <code>process.stageInMode = &#x27;copy&#x27;</code> to <code>nextflow.config</code> and resume</td>
+</tr>
+</tbody>
+</table></div>
+<p>To debug a tool by hand, start an interactive job and run the task&#x27;s own script from its directory:</p>
+<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8G --time=01:00:00 --pty bash
+cd work/local/ab/cdef12...        # the workdir from the error or from nextflow log
+bash .command.run</code></pre>
+<h3 id="one-dash-or-two">One dash or two?</h3>
+<p><strong>One dash</strong> for Nextflow&#x27;s own options: <code>-resume</code>, <code>-profile</code>, <code>-c</code>, <code>-r</code>, <code>-w</code>. <strong>Two dashes</strong> for the pipeline&#x27;s parameters: <code>--fastq_dir</code>, <code>--outdir</code>. <code>--resume</code> is not the resume option; Nextflow would treat it as a pipeline parameter and ignore it.</p>
+<hr>
+<h2 id="save-your-work-then-clean-up">Save your work, then clean up</h2>
+<p><code>work/</code> grows quickly on real data, and keeping it is what makes <code>-resume</code> possible. Clean it only when a run is finished and its results are safe.</p>
+<p>First save what matters: the published <code>results/</code>, the pipeline files, and the logs. Then preview what would be removed:</p>
+<pre class="lab-code"><code class=" language-bash">nextflow clean -n $(nextflow log -quiet)</code></pre>
+<p><code>-n</code> only lists what would go. <code>$(nextflow log -quiet)</code> names <strong>every</strong> run in this directory, and that matters: once one run has resumed another, they share task directories, and Nextflow removes a shared directory only when every run that uses it is named. Naming one run alone can list nothing at all.</p>
+<p>When the preview looks right:</p>
+<pre class="lab-code"><code class=" language-bash">nextflow clean -f $(nextflow log -quiet)
+du -sh work results</code></pre>
+<p>Published copies survive, but every cleaned task is gone: a later <code>-resume</code> will rerun all of them. The Tufts nf-core profile does this automatically after each successful run, which the <a href="nf-core-guide.md">nf-core guide</a> comes back to.</p>
+<hr>
+<h2 id="keep-learning">Keep learning</h2>
+<ul>
+<li><a href="nf-core-guide.md">nf-core fundamentals on the Tufts HPC</a>: run community pipelines with the Tufts profile</li>
+<li><a href="https://training.nextflow.io/">Nextflow training</a>: hands-on lessons, from the basics up</li>
+<li><a href="https://docs.seqera.io/nextflow/cache-and-resume">Caching and resuming</a>: what makes a task reusable</li>
+<li><a href="https://docs.seqera.io/nextflow/reference/process">Process directives</a>: every setting a process accepts</li>
+<li>Tufts HPC questions about accounts, storage or the scheduler: <a href="https://it.tufts.edu/high-performance-computing">Tufts Research Technology</a></li>
+</ul>
+        </article>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Applied Bioinformatics, Department of Biology, Tufts University.
+          Course policies, grading, and due dates are set by the official syllabus.
+        </p>
+        <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">Course repository on GitHub</a>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        var toc = document.querySelector(".toc-details");
+        if (toc && window.matchMedia("(max-width: 860px)").matches) toc.removeAttribute("open");
+      })();
+    </script>
+  </body>
+</html>

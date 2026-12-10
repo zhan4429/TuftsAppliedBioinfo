@@ -68,9 +68,9 @@
 <h2 id="before-you-start">Before You Start</h2>
 <pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
   --mem=32G --time=03:00:00 --pty bash
-hostname                      # must NOT say login-p0x
-
-export COURSE=/cluster/tufts/c27sp1bio0196
+hostname                      # must NOT say login-p0x</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=&quot;$COURSE/$USER&quot;
 export SHARED=$COURSE/shared/wk4
 export FQ=$MYWORK/week-01/session-02/fetch/results/fastq
@@ -83,15 +83,15 @@ module list</code></pre>
 <p>Every tool is an environment module; <code>module avail &lt;tool&gt;</code> shows the versions installed.</p>
 <h3 id="dataset-identity-matters">Dataset Identity Matters</h3>
 <p>The <a href="https://www.ebi.ac.uk/ena/browser/api/xml/SAMN24477750">BGISEQ BioSample</a> and <a href="https://www.ebi.ac.uk/ena/browser/api/xml/SAMN24477612">HiFi BioSample</a> both identify <strong>S288C</strong>, with collection dates 2021-01-21 and 2021-12-29 respectively. These are separate BioSamples; the records do not establish one shared DNA preparation or prove identical genomes. We use a haploid nuclear-genome model as a teaching assumption and interpret disagreements as candidates to investigate, rather than automatically correcting the assembly.</p>
-<p>Gather the three inputs: your Week 3 assembly, the BGISEQ genomic reads from Week 1, and the full HiFi input linked in Lab 3A.</p>
-<pre class="lab-code"><code class=" language-bash">cp $MYWORK/week-03/session-01/asm.p_ctg.fa asm.fa
+<p>Gather the three inputs: your Week 3 assembly, the BGISEQ genomic reads from Week 1, and the first 30,000 HiFi reads linked in Lab 3A. That is about 600 Mb, roughly 50× coverage: plenty for comparing coverage, and small enough to align in minutes.</p>
+<pre class="lab-code"><code class=" language-bash">cp $MYWORK/week-03/session-01/hifiasm/asm.p_ctg.fa asm.fa
 md5sum asm.fa &gt; asm.md5
 
 DNB1=$(ls $FQ/*SRR17374239*_1.fastq.gz 2&gt;/dev/null)
 DNB2=$(ls $FQ/*SRR17374239*_2.fastq.gz 2&gt;/dev/null)
-ln -sf $MYWORK/week-03/session-01/hifi.fastq.gz hifi.fq.gz
+seqkit head -n 30000 $MYWORK/week-03/session-01/hifi.fastq.gz -o hifi.fq.gz
 
-ls -lhL asm.fa &quot;$DNB1&quot; &quot;$DNB2&quot; hifi.fq.gz      # -L follows the link, so a missing file shows up</code></pre>
+ls -lhL asm.fa &quot;$DNB1&quot; &quot;$DNB2&quot; hifi.fq.gz      # all four should exist</code></pre>
 <p>Fallbacks for anything missing:</p>
 <pre class="lab-code"><code class=" language-bash">cp $COURSE/shared/wk3/fallback_assembly/asm.p_ctg.fa asm.fa &amp;&amp; md5sum asm.fa &gt; asm.md5
 DNB1=$(ls $COURSE/shared/wk2/fallback_fastq/*SRR17374239*_1.fastq.gz)
@@ -100,10 +100,18 @@ rm -f hifi.fq.gz &amp;&amp; seqkit head -n 30000 $(ls $COURSE/shared/wk3/fallbac
 <hr>
 <h2 id="part-1-submit-the-alignment-now">Part 1: Submit The Alignment, Now</h2>
 <h3 id="1-1-take-two-million-read-pairs">1.1 Take Two Million Read Pairs</h3>
-<pre class="lab-code"><code class=" language-bash">seqkit head -n 2000000 &quot;$DNB1&quot; -o dnb_1.fq.gz
-seqkit head -n 2000000 &quot;$DNB2&quot; -o dnb_2.fq.gz
+<p>An aligner pairs the first read of one mate file with the first read of the other, and so on, and bwa-mem2 also checks that each pair shares a name. This run&#x27;s two mate files are in the same order, but SRA numbered their reads as one long series, so every mate-1 read is numbered 12,142,029 higher than its mate. Check that before relying on it: subtract each mate-2 number from its mate-1 number. One offset for all two million pairs means the files are in the same order:</p>
+<pre class="lab-code"><code class=" language-bash">paste &lt;(seqkit head -n 2000000 &quot;$DNB1&quot; | seqkit seq -n -i) \
+      &lt;(seqkit head -n 2000000 &quot;$DNB2&quot; | seqkit seq -n -i) | \
+  awk -F&#x27;\t&#x27; &#x27;{split($1, a, &quot;.&quot;); split($2, b, &quot;.&quot;); d[a[2] - b[2]]++}
+       END {for (k in d) print &quot;offset&quot;, k, &quot;in&quot;, d[k], &quot;pairs&quot;}&#x27;</code></pre>
+<p>Then take the first two million reads of each file and renumber both from 1, so each pair shares a name:</p>
+<pre class="lab-code"><code class=" language-bash">seqkit head -n 2000000 &quot;$DNB1&quot; | seqkit replace -p &#x27;.+&#x27; -r &#x27;SRR17374239.{nr}&#x27; -o dnb_1.fq.gz
+seqkit head -n 2000000 &quot;$DNB2&quot; | seqkit replace -p &#x27;.+&#x27; -r &#x27;SRR17374239.{nr}&#x27; -o dnb_2.fq.gz
+
 seqkit stats -T dnb_1.fq.gz dnb_2.fq.gz | \
   awk -v g=$GENOME &#x27;NR&gt;1 {s+=$5} END {printf &quot;coverage: %.0fx\n&quot;, s/g}&#x27;</code></pre>
+<p><code>seqkit replace</code> rewrites each read&#x27;s name as the run accession plus its position in the file, <code>{nr}</code>, so the first read of both files is <code>SRR17374239.1</code>, and so on. Only the names change; the sequences and qualities are untouched.</p>
 <p><strong>Question 1.</strong> Week 1 fetched two short-read runs from this project. Why align the BGISEQ run and not the Illumina one?</p>
 <details>
 <summary>Answer</summary>
@@ -130,11 +138,17 @@ ls asm.fa*</code></pre>
 
 export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=&quot;$COURSE/$USER&quot;
-module load bwa-mem2 samtools minimap2
+module load bwa-mem2 samtools minimap2 seqkit
 set -euo pipefail
 cd $MYWORK/week-04/session-01
 T=${SLURM_CPUS_PER_TASK}
 mkdir -p &quot;tmp/$SLURM_JOB_ID&quot;
+
+# stop now if the mates&#x27; names do not match (Section 1.1 renumbers them)
+if ! cmp -s &lt;(seqkit seq -n -i dnb_1.fq.gz) &lt;(seqkit seq -n -i dnb_2.fq.gz); then
+    echo &quot;ERROR: dnb_1.fq.gz and dnb_2.fq.gz do not have matching read names. Redo Section 1.1, then resubmit.&quot; &gt;&amp;2
+    exit 1
+fi
 
 # short reads: align, add mate tags, sort, mark duplicates, index
 bwa-mem2 mem -t $T -R &#x27;@RG\tID:SRR17374239\tSM:SRR17374239\tLB:lib1\tPL:DNBSEQ&#x27; \
@@ -170,11 +184,15 @@ seqkit head -n 10000 dnb_2.fq.gz -o peek_2.fq.gz
 bwa-mem2 mem -t 8 -R &#x27;@RG\tID:SRR17374239\tSM:SRR17374239\tLB:lib1\tPL:DNBSEQ&#x27; \
   asm.fa peek_1.fq.gz peek_2.fq.gz &gt; peek.sam 2&gt; logs/peek.log</code></pre>
 <h3 id="2-1-the-header">2.1 The Header</h3>
-<pre class="lab-code"><code class=" language-bash">samtools view -H peek.sam | cut -c1-80 | head -5
+<pre class="lab-code"><code class=" language-bash">samtools view -H peek.sam | cut -c1-80 | sed -n &#x27;1,5p&#x27;
 samtools view -H peek.sam | grep -E &#x27;^@(RG|PG)&#x27; | cut -c1-80</code></pre>
+<p><code>sed -n &#x27;1,5p&#x27;</code> prints lines 1 to 5, like <code>head -5</code>, but keeps reading to the end. <code>head</code> stops reading early, and in an interactive job that can make the command before it print a harmless <code>Broken pipe</code> message.</p>
 <p>The <code>@SQ</code> lines carry your contig names and lengths. A BAM made against the published S288C reference would name chromosomes <code>chrI</code>, <code>chrII</code> and so on, and the two files could never be compared directly.</p>
 <h3 id="2-2-one-record-field-by-field">2.2 One Record, Field By Field</h3>
 <pre class="lab-code"><code class=" language-bash">samtools view peek.sam | head -2 | cut -f1-9</code></pre>
+<p>Figure 1 shows how to read those nine columns, using one read pair as the example, and what the numbers in FLAG and CIGAR encode.</p>
+<p><img src="assets/alignment-qc/sam-record.png" alt="One read pair aligned to a contig: read 1 on the forward strand starting at position 1,001 and read 2 on the reverse strand ending at 1,400, a 400 bp fragment. Below, read 1&#x27;s SAM record column by column: QNAME read_17, FLAG 99, RNAME ptg000001l, POS 1001, MAPQ 60, CIGAR 150M, RNEXT equals sign, PNEXT 1251, TLEN 400. A FLAG box breaks 99 into 1 paired, 2 properly paired, 32 mate on reverse strand and 64 first read, and 147 into 1, 2, 16 and 128. A CIGAR box shows 150M, 30S120M and 70M2D80M as bars." loading="lazy" decoding="async"></p>
+<p><em>Figure 1. A SAM record describes one read: where it aligned, how confidently, and how its bases line up. FLAG packs several yes/no facts into one number, and <code>samtools flags</code> decodes any of them.</em></p>
 <p><strong>Question 3.</strong> Pick the first record. What are its flag, contig, position, MAPQ and CIGAR, and where is its mate?</p>
 <details>
 <summary>Answer</summary>
@@ -235,7 +253,7 @@ paste all.mosdepth.summary.txt q20.mosdepth.summary.txt | grep -v _region | \
 <li><strong>The 2-micron plasmid</strong> (about 6 kb), if hifiasm assembled it: dozens of copies per cell.</li>
 <li><strong>rDNA</strong>: about 150 tandem copies of a 9 kb unit, which the assembly collapses into one or a few. Every copy&#x27;s reads pile onto the few that were assembled.</li>
 </ul>
-<p>The first two are real copy number; the third is a collapsed repeat. Depth alone does not tell them apart. Contig length, GC (the mitochondrial genome is very AT-rich) and Homework 3&#x27;s GC-against-depth table do.</p>
+<p>The first two are real copy number; the third is a collapsed repeat. Depth alone does not tell them apart. Contig length, GC (the mitochondrial genome is very AT-rich) and the GC-and-depth table from Lab 3A Section 3.2 do.</p>
 </details>
 <h3 id="3-3-where-short-reads-cannot-be-placed">3.3 Where Short Reads Cannot Be Placed</h3>
 <pre class="lab-code"><code class=" language-bash">zcat all.regions.bed.gz &gt; all.bed
@@ -264,6 +282,9 @@ paste all.bed q20.bed hq20.bed | awk &#x27;$4 &gt; 10 &amp;&amp; $8 &lt; 0.5*$4 
 <p>A HiFi read is longer than a Ty element, so it reaches unique sequence on both sides and can only fit one copy. A 150 bp read inside the element fits every copy.</p>
 <p>That is also why the assembly resolved these copies at all: hifiasm built it from the same long reads. The repeats that defeat short-read alignment are the same ones that defeat short-read assembly. The lecture&#x27;s threshold argument, from Week 3, seen from the alignment side.</p>
 </details>
+<p>Figure 2 puts Questions 5, 8 and 9 together.</p>
+<p><img src="assets/alignment-qc/repeats-short-vs-long-reads.png" alt="Two copies of a repeat, such as a Ty element, in an assembly, separated by unique sequence. A 150 bp read from inside copy 1 fits copy 2 equally well, so it gets MAPQ 0. A 150 bp read that reaches unique sequence fits only one place and gets MAPQ 60. A 15 to 20 kb HiFi read spans the whole repeat and unique sequence on both sides, so only copy 1 matches and it gets MAPQ 60." loading="lazy" decoding="async"></p>
+<p><em>Figure 2. A read can only be placed confidently if it contains sequence that occurs once. Short reads inside a repeat fit every copy; long reads span the repeat and anchor in unique sequence on both sides.</em></p>
 <p><strong>Checkpoint 4.</strong> <code>sample.bam</code> and its index exist. Session 2 calls variants on it.</p>
 <hr>
 <h2 id="takeaways">Takeaways</h2>

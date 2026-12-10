@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="scRNA-seq: From Cell Types To Disease Differences for Applied Bioinformatics, Tufts University.">
+    <title>scRNA-seq: From Cell Types To Disease Differences | Applied Bioinformatics</title>
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="../../assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../../styles.css">
+    <script src="../../assets/lab-code-copy.js" defer></script>
+  </head>
+  <body class="doc-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="institution-bar">
+      <div class="wrap">
+        <a href="https://www.tufts.edu">Tufts University</a>
+        <span>Department of Biology</span>
+      </div>
+    </div>
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a class="site-title" href="../../index.html">Applied Bioinformatics</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="../../index.html#labs">Schedule</a>
+          <a href="../../readings/index.html">Readings</a>
+          <a href="../../index.html#setup">Setup</a>
+          <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main class="lab-main wrap" id="main">
+      <div class="lab-shell">
+        <aside class="lab-toc" aria-label="Table of contents">
+          <a class="back-link" href="../../index.html#labs">Back to schedule</a>
+          <details class="toc-details" open>
+            <summary>On this page</summary>
+            <nav>
+            <a class="toc-level-3" href="#what-you-do-today-and-why">What you do today, and why</a>
+            <a class="toc-level-2" href="#before-you-start">Before You Start</a>
+            <a class="toc-level-2" href="#part-0-major-cell-types">Part 0: Major Cell Types</a>
+            <a class="toc-level-2" href="#part-1-cell-type-proportions">Part 1: Cell-Type Proportions</a>
+            <a class="toc-level-2" href="#part-2-interferon-score">Part 2: Interferon Score</a>
+            <a class="toc-level-2" href="#part-3-pseudobulk-differential-expression-in-keratinocytes">Part 3: Pseudobulk Differential Expression In Keratinocytes</a>
+            <a class="toc-level-3" href="#why-pseudobulk">Why pseudobulk?</a>
+            <a class="toc-level-3" href="#why-a-paired-design">Why a paired design?</a>
+            <a class="toc-level-3" href="#3-1-build-the-pseudobulk-table">3.1 Build the pseudobulk table</a>
+            <a class="toc-level-3" href="#3-2-deseq2">3.2 DESeq2</a>
+            <a class="toc-level-2" href="#part-4-lesional-vs-healthy-skin">Part 4: Lesional vs Healthy Skin</a>
+            <a class="toc-level-2" href="#part-5-interpret-the-results">Part 5: Interpret The Results</a>
+            <a class="toc-level-3" href="#running-it-as-a-job-instead">Running it as a job instead</a>
+            <a class="toc-level-2" href="#takeaways">Takeaways</a>
+            <a class="toc-level-2" href="#homework">Homework</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="lab-article">
+          <header class="lab-hero">
+            <p class="lab-label">Week 9, Session 3</p>
+            <h1>scRNA-seq: From Cell Types To Disease Differences</h1>
+          </header>
+          <blockquote>In Session 2 you named the cell types. Today you use them to ask how lupus skin differs from healthy skin: which cell types change in number, which cells respond to interferon, and which genes change inside keratinocytes.</blockquote>
+<h3 id="what-you-do-today-and-why">What you do today, and why</h3>
+<ol>
+<li><strong>Compare cell-type proportions</strong> (Part 1): does lupus skin have more or fewer cells of some type?</li>
+<li><strong>Score the interferon response</strong> (Part 2): interferon is a key signal in lupus. One score per cell tells us which cells respond, and how strongly.</li>
+<li><strong>Find genes that change in keratinocytes</strong> with <strong>pseudobulk</strong> differential expression: lesional vs non-lesional skin of the same patients (Part 3), then lesional vs healthy skin (Part 4).</li>
+<li><strong>Interpret the results</strong> (Part 5): what can and cannot be concluded from 7 patients.</li>
+</ol>
+<p>In all three parts, one <strong>sample</strong> (one person&#x27;s skin) is one data point, not one cell. This is the most important idea of today.</p>
+<hr>
+<h2 id="before-you-start">Before You Start</h2>
+<p>Start the <strong>RStudio</strong> app in OnDemand (<strong>Interactive Apps</strong> &gt; <strong>RStudio</strong>) with <strong>R version 4.6.2, 4 cores, 32 GB memory, 3 hours</strong>. We use <strong>R 4.6.2</strong> with <strong>Seurat 5.5.0</strong> and DESeq2 (in the RStudio app, choose R version 4.6.2; in a terminal or a job, use <code>module load r/4.6.2</code>).</p>
+<p>In RStudio:</p>
+<pre class="lab-code"><code class=" language-r">setwd(&quot;/cluster/tufts/c27sp1bio0196/&lt;your_utln&gt;/wk8_9_scrnaseq/scripts&quot;)
+file.exists(&quot;../results/s2_annotated.rds&quot;)    # should be TRUE
+file.exists(&quot;../genesets/HALLMARK_INTERFERON_ALPHA_RESPONSE.txt&quot;)    # should be TRUE
+library(DESeq2)                                # should load without an error</code></pre>
+<p>If <code>s2_annotated.rds</code> is missing (you did not finish Session 2), use the instructor&#x27;s copy: in the SETTINGS section of the script, set <code>INPUT_RDS</code> to the backup path written in the comment below it (<code>/cluster/tufts/workshop/applied_bi/data/wk8_9_scrnaseq/checkpoints/s2_annotated.rds</code>).</p>
+<p>Open <code>s3_01_cell_types_to_disease.R</code>. The differential expression steps are in a second file, <code>s3_02_pseudobulk_de.R</code>: Parts 3 and 4 of the main script set the two conditions to compare and then run that file with <code>source()</code>, once for each comparison. As in Session 2, everything that depends on this project is in the <strong>SETTINGS</strong> section. A step-by-step explanation of every line, with the plot each step makes, is in the tutorial <a href="../../tutorials/scrnaseq-cell-types-to-disease.html">Single-Cell RNA-seq In R: From Cell Types To Disease Differences</a>.</p>
+<p><strong>Read the script first (5 minutes).</strong> Be ready to explain:</p>
+<ul>
+<li><code>MAJOR_TYPES</code>: what does it do with your Session 2 cell-type names? Which cell types are left out?</li>
+<li>Where does the script count cells <strong>per sample</strong>? Where does it average <strong>per sample</strong>? Where does it add up counts <strong>per sample</strong>?</li>
+<li>Which conditions are compared in Part 3 and in Part 4, and in which cell type? Which lines in SETTINGS would you change to compare other conditions?</li>
+<li>What does <code>source(&quot;s3_02_pseudobulk_de.R&quot;, echo = TRUE)</code> do?</li>
+</ul>
+<p>Write down any line you do not understand; we go through these together. Then run the script <strong>one part at a time</strong> and look at every result.</p>
+<hr>
+<h2 id="part-0-major-cell-types">Part 0: Major Cell Types</h2>
+<p>In Session 2 you named 20 cell types, some of them very fine (basal, spinous, granular keratinocytes, ...). For comparisons between conditions we group them into <strong>major cell types</strong> (<code>MAJOR_TYPES</code> in SETTINGS): for example, all keratinocyte groups become <code>Keratinocyte</code>. Red blood cells and low-quality cells are not in the list, so they are left out.</p>
+<p>Run Part 0. <code>table(seurat_obj$cell_type, seurat_obj$major_type, useNA = &quot;ifany&quot;)</code> shows which name went to which major type; <code>NA</code> = left out.</p>
+<p><strong>Check:</strong> if you used different cell-type names in Session 2, edit <code>MAJOR_TYPES</code> so that every name you want to keep is on the left side.</p>
+<hr>
+<h2 id="part-1-cell-type-proportions">Part 1: Cell-Type Proportions</h2>
+<p>For each sample, the script counts the cells of each major type and turns the counts into percentages (each sample adds up to 100%).</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Output</th>
+<th>What it shows</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>../tables/s3_celltype_counts_per_sample.csv</code></td>
+<td>cells per sample and major type</td>
+</tr>
+<tr>
+<td><code>../tables/s3_celltype_percent_per_sample.csv</code></td>
+<td>the same as % of the sample</td>
+</tr>
+<tr>
+<td><code>../figures/s3_proportions_per_sample.png</code></td>
+<td>one bar per sample</td>
+</tr>
+<tr>
+<td><code>../figures/s3_proportions_by_condition.png</code></td>
+<td>one dot per sample; lines join the two samples of one patient</td>
+</tr>
+<tr>
+<td><code>../tables/s3_proportion_tests.csv</code></td>
+<td>median % per condition, and a test per cell type</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Question 1.</strong> Look at <code>s3_proportions_per_sample.png</code>. Do samples of the same condition look alike? What is the biggest difference between samples?</p>
+<details>
+<summary>Answer</summary>
+<p>No, samples differ a lot, even within one condition. The biggest difference is keratinocytes vs fibroblasts: in our analysis, keratinocytes are 4–89% of a sample, fibroblasts 0–44%. <code>Healthy_D11</code> is almost only keratinocytes (89%) with no fibroblasts at all. In this study the epidermis (keratinocytes, melanocytes) and dermis (fibroblasts, vessels, immune cells) were digested separately and mixed 1:1, so how well each part was dissociated changes the proportions. These differences come from the sample preparation, not from the disease.</p>
+</details>
+<p><strong>Question 2.</strong> Look at <code>s3_proportion_tests.csv</code> and <code>s3_proportions_by_condition.png</code>. Does any cell type differ clearly between conditions? The paper reported more myeloid cells in lupus skin. Do you see that?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, no cell type differs after correction for multiple testing (all adjusted p-values &gt; 0.2). Melanocytes are higher in lesional than in non-lesional skin in all 7 patients (paired p = 0.02), but with 10 tests the adjusted p-value is 0.23. Myeloid cells: median 2.7% (healthy), 1.6% (non-lesional), 2.2% (lesional), with two non-lesional samples at 10–12%: no clear increase when each sample counts once. With 7 patients and large differences between samples, only very large changes can be detected. Counting pooled cells instead of samples makes differences look much more certain than they are.</p>
+</details>
+<blockquote><strong>Proportions are linked.</strong> Percentages add up to 100%: if one cell type goes up, the others must go down, even if their real number did not change. This is why proportion results must be read with care.</blockquote>
+<hr>
+<h2 id="part-2-interferon-score">Part 2: Interferon Score</h2>
+<p>Interferon alpha (IFN-α) is a signal that cells release during viral infection; in lupus it is high even without infection, and many &quot;interferon-stimulated genes&quot; (ISGs) go up. The <strong>Hallmark interferon alpha response</strong> gene set (97 genes, from MSigDB) lists these genes (<code>../genesets/HALLMARK_INTERFERON_ALPHA_RESPONSE.txt</code>).</p>
+<p><code>AddModuleScore</code> gives every cell one number: the average expression of the gene set, minus the average of random control genes with similar expression. A score above 0 means the gene set is higher than expected in that cell.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Output</th>
+<th>What it shows</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>../figures/s3_ifn_score_umap.png</code></td>
+<td>the score of every cell on the UMAP</td>
+</tr>
+<tr>
+<td><code>../figures/s3_ifn_score_violin_by_type.png</code></td>
+<td>the score per major type, split by condition (one violin = many cells)</td>
+</tr>
+<tr>
+<td><code>../tables/s3_ifn_score_per_sample.csv</code>, <code>../figures/s3_ifn_score_per_sample.png</code></td>
+<td>the mean score of keratinocytes, <strong>one value per sample</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Question 3.</strong> In <code>s3_ifn_score_umap.png</code> and the violin plot, which cell types have the highest interferon score? Is the score higher in lupus samples?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, the score is higher in lupus skin than in healthy skin in <strong>every</strong> major cell type, not only in immune cells: endothelial cells, fibroblasts, myeloid cells, T cells and pericytes all respond. Surprisingly, the violins of <strong>non-lesional</strong> skin are often as high as or higher than those of lesional skin (for example endothelial cells, fibroblasts, melanocytes, T cells). Interferon acts on the whole skin of lupus patients, even where the skin looks normal.</p>
+</details>
+<p><strong>Question 4.</strong> Look at <code>s3_ifn_score_per_sample.png</code> (keratinocytes, one dot per sample). Which condition has the highest score: lesional or non-lesional? Why do we test the <strong>per-sample</strong> means instead of all cells?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, all 13 healthy samples have low scores (−0.15 to −0.05). Lupus samples are higher: median about 0.00 in non-lesional and −0.05 in lesional skin. Non-lesional vs healthy: p = 0.002; lesional vs healthy: p = 0.01; lesional vs non-lesional (paired): p = 0.55. Within patients there is no consistent direction: the score is higher in the lesional sample for 4 patients and lower for 3 (patients P2, P3, P4 have their highest score in <strong>non-lesional</strong> skin). This matches the paper: keratinocytes of non-lesional lupus skin already have a strong interferon response (&quot;prelesional&quot; skin).</p>
+<p>We test per-sample means because cells from the same person are not independent: they share the person&#x27;s genes, age, treatment and sample handling. With thousands of cells, a test on cells gives tiny p-values even for differences that would not hold in new patients. The real number of independent data points is the number of people (here 7 patients and 13 healthy people).</p>
+</details>
+<hr>
+<h2 id="part-3-pseudobulk-differential-expression-in-keratinocytes">Part 3: Pseudobulk Differential Expression In Keratinocytes</h2>
+<h3 id="why-pseudobulk">Why pseudobulk?</h3>
+<p>To find genes that change between conditions, we could compare all lesional cells with all non-lesional cells (<code>FindMarkers</code>). This treats each cell as an independent replicate, which they are not (Question 4): the result is thousands of &quot;significant&quot; genes, many false. <strong>Pseudobulk</strong> fixes this: for each sample, add up the raw counts of all its keratinocytes. Each sample becomes one column, like a bulk RNA-seq sample, and we can use DESeq2 as in Week 6.</p>
+<pre class="lab-code"><code class=" language-text">cells (columns) of one sample      →   one pseudobulk column per sample
+gene  c1 c2 c3 ... c800                  gene   Lupus-Les_D1  Lupus-NonLes_D1  ...
+KRT14  3  0  5 ...   2       sum →       KRT14       1520             1102
+IFI27  1  2  0 ...   4                   IFI27        890              120</code></pre>
+<h3 id="why-a-paired-design">Why a paired design?</h3>
+<p>Each of the 7 patients gave one lesional and one non-lesional sample. People differ a lot from each other; by comparing the two samples <strong>of the same person</strong>, these differences cancel out. In DESeq2 this is the design <code>~ patient + condition</code>: the <code>patient</code> term takes out the person-to-person differences, and <code>condition</code> is the effect we test.</p>
+<h3 id="3-1-build-the-pseudobulk-table">3.1 Build the pseudobulk table</h3>
+<p>Run Part 3 of the main script. It sets the comparison (lesional vs non-lesional, paired) and runs <code>s3_02_pseudobulk_de.R</code>. To follow each step, you can instead open <code>s3_02_pseudobulk_de.R</code> and run it line by line (after setting <code>DE_CONDITION_1</code>, <code>DE_CONDITION_2</code> and <code>DE_PAIRED</code> as in Part 3). Steps 1–3 of that file keep keratinocytes from lesional and non-lesional samples, add up their counts per sample (<code>pb_counts</code>: genes × 14 samples), and remove samples with fewer than <code>MIN_PB_CELLS</code> (20) keratinocytes. If one sample of a patient is removed, the patient is removed (<code>DE_PAIRED &lt;- TRUE</code>).</p>
+<p>All output files of a comparison end with its name, for example <code>..._lesional_vs_nonlesional_Keratinocyte.png</code>, so Part 4 does not overwrite Part 3.</p>
+<p><strong>Question 5.</strong> Look at <code>pb_info</code> (<code>../tables/s3_pseudobulk_samples_lesional_vs_nonlesional_Keratinocyte.csv</code>). How many keratinocytes does each sample have? Which samples are small, and what does that mean for their pseudobulk counts?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, keratinocytes per sample range from 45 (<code>Lupus-NonLes_D6</code>) to 6,269 (<code>Lupus-NonLes_D1</code>); <code>Lupus-Les_D2</code> has 100 and <code>Lupus-Les_D6</code> 120. All 14 samples pass <code>MIN_PB_CELLS &lt;- 20</code>, so all 7 patients are kept. A sample with few cells has low total counts, so its gene values are noisier. DESeq2 handles different totals with its size factors, but a sample with very few cells still carries less information. If you raise <code>MIN_PB_CELLS</code> to 50, <code>Lupus-NonLes_D6</code> is removed and so is patient P6.</p>
+</details>
+<h3 id="3-2-deseq2">3.2 DESeq2</h3>
+<p>Step 4 of <code>s3_02_pseudobulk_de.R</code> runs DESeq2. <code>summary(res)</code> shows how many genes are significantly up and down in lesional keratinocytes (adjusted p-value &lt; 0.05).</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Output</th>
+<th>What it shows</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>../tables/s3_de_lesional_vs_nonlesional_Keratinocyte.csv</code></td>
+<td>all genes: log2 fold change (lesional / non-lesional), p-value, adjusted p-value; <code>in_geneset</code> = interferon gene</td>
+</tr>
+<tr>
+<td><code>../figures/s3_pseudobulk_pca_lesional_vs_nonlesional_Keratinocyte.png</code></td>
+<td>the 14 pseudobulk samples on a PCA, colored by condition, labelled by patient</td>
+</tr>
+<tr>
+<td><code>../figures/s3_de_volcano_lesional_vs_nonlesional_Keratinocyte.png</code></td>
+<td>every gene: fold change vs significance</td>
+</tr>
+<tr>
+<td><code>../figures/s3_de_top_genes_lesional_vs_nonlesional_Keratinocyte.png</code></td>
+<td>the 6 most significant genes, sample by sample; lines join the two samples of a patient</td>
+</tr>
+<tr>
+<td><code>../tables/s3_de_geneset_genes_lesional_vs_nonlesional_Keratinocyte.csv</code></td>
+<td>the interferon genes in the DE result</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Question 6.</strong> In the PCA plot (<code>s3_pseudobulk_pca_lesional_vs_nonlesional_Keratinocyte.png</code>), do samples group by condition or by patient? What does that tell you about the design?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, neither. Lesional and non-lesional samples are mixed along PC1 (32%) and PC2 (21%), and the two samples of each patient are far apart. Compare with Part 2: the samples on the left of PC1 are the ones with the highest keratinocyte interferon scores (non-lesional P2, P3, P4 and lesional P5, P6), whether they are lesional or not. So the biggest difference between these samples seems to be the strength of the interferon response, not lesional vs non-lesional. We still use the paired design, because it is the right design for this experiment, but here it removes little noise; if the two samples of each patient lay close together, it would help a lot.</p>
+</details>
+<p><strong>Question 7.</strong> How many genes are significantly up and down in lesional keratinocytes? Which are the top genes? Are interferon genes among them?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, only <strong>6 genes</strong> are significant (adjusted p &lt; 0.05), all up in lesional skin: LINC00540, IGFBP3, ADIPOR2, KPRP, LCE6A and ELMOD1; none down. <strong>No interferon gene</strong> is significant (0 of 96 tested; for example IFI27, MX1 and ISG15 have log2 fold changes close to 0). This agrees with Part 2: the interferon response is already high in non-lesional skin, so it does not differ between the two. KPRP and LCE6A are made in the outer (granular and cornified) layers of the epidermis; their increase may partly reflect a different mix of keratinocyte layers in lesional skin (Part 4, discussion 1). Genes with large fold changes such as S100A8 (log2 fold change 4.8) are not significant, because they change in only some patients.</p>
+</details>
+<p><strong>Question 8.</strong> Look at the top-genes plot (<code>s3_de_top_genes_lesional_vs_nonlesional_Keratinocyte.png</code>). Do all 7 patients change in the same direction for the top genes? Why is this plot useful next to the volcano plot?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, ADIPOR2 and IGFBP3 go up in 6–7 of 7 patients: convincing, even though the change of ADIPOR2 is small (about 1.5-fold). LCE6A is less convincing: in several patients it is near 0 in both samples, and the result is driven by a few patients with large increases. A gene that goes up in 6 or 7 of 7 patients is a convincing result; a gene driven by one or two patients is not. The volcano plot shows only a summary per gene; the per-sample plot shows whether the result is consistent across people.</p>
+</details>
+<hr>
+<h2 id="part-4-lesional-vs-healthy-skin">Part 4: Lesional vs Healthy Skin</h2>
+<p>Part 3 compared lesional with non-lesional skin and found little: in Part 2, the interferon response was already high in non-lesional skin. Now compare lesional skin with <strong>healthy</strong> skin, where Part 2 showed a clear difference.</p>
+<p>Run Part 4 of the main script. It runs the same steps (<code>s3_02_pseudobulk_de.R</code>) with <code>DE_CONDITION_1 &lt;- &quot;lesional&quot;</code>, <code>DE_CONDITION_2 &lt;- &quot;healthy&quot;</code> and <code>DE_PAIRED &lt;- FALSE</code> (from <code>DE2_...</code> in SETTINGS).</p>
+<p><strong>Not paired.</strong> The healthy people and the patients are different people, so there is no <code>patient</code> term: the design is <code>~ condition</code>. Differences between people (age, sex, the body site of the biopsy) now stay in the comparison: some &quot;DE genes&quot; may come from these differences, not from lupus.</p>
+<p>The outputs have the same names as in Part 3, ending in <code>_lesional_vs_healthy_Keratinocyte</code>. In the top-genes plot there are no lines (no pairs).</p>
+<p><strong>Question 9.</strong> How many genes are significantly up and down in lesional vs healthy keratinocytes? How does this compare with Part 3?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, <strong>1,069 genes</strong> are significant (adjusted p &lt; 0.05): 598 up and 471 down in lesional skin; 585 of them change at least 2-fold. Part 3 (lesional vs non-lesional) found only 6. Lesional skin is much more different from healthy skin than from the non-lesional skin of the same patient.</p>
+<p>But be careful: not every difference is caused by lupus. The most significant gene is <strong>KRT71</strong>, a keratin of the hair follicle, with a log2 fold change of −24.8. The top-genes plot shows why: KRT71 is high in only 3 healthy samples and 1 lesional sample, and zero in all others, so it depends on whether the biopsy happened to contain hair follicles, not on the disease. (With 7 or more samples per group, DESeq2 treats a single extreme count as an outlier and replaces it; here this removed the one high lesional sample from the fit, which gave the huge fold change.) Always look at the samples behind a top gene before you believe it.</p>
+</details>
+<p><strong>Question 10.</strong> Are interferon genes among the top genes now (<code>s3_de_geneset_genes_lesional_vs_healthy_Keratinocyte.csv</code>, <code>s3_de_volcano_lesional_vs_healthy_Keratinocyte.png</code>)? Does this agree with the interferon score in Part 2?</p>
+<details>
+<summary>Answer</summary>
+<p>Yes. In our analysis, 46 of the 95 tested interferon genes are significantly up in lesional skin (none down), and many of the top 20 genes are interferon-stimulated genes: ISG15, BST2, XAF1, MX2, IFI6, CXCL10, MX1, OAS2, IFI44, IFI44L (several of them more than 30-fold higher, log2 fold change &gt; 5). This agrees with Part 2: the keratinocyte interferon score of lesional skin was higher than that of healthy skin (p = 0.01). It also agrees with the paper, which reported interferon-stimulated genes among the top genes in lesional vs healthy (basal) keratinocytes.</p>
+<p>Together, Parts 2–4 tell one story: lupus keratinocytes respond to interferon in both lesional and non-lesional skin, so the interferon genes show up when lupus skin is compared with healthy skin (Part 4), but not when the two lupus samples of a patient are compared with each other (Part 3).</p>
+</details>
+<hr>
+<h2 id="part-5-interpret-the-results">Part 5: Interpret The Results</h2>
+<p><strong>Discussion (10 minutes).</strong> In small groups, discuss one question each, then report to the class.</p>
+<ol>
+<li><strong>Composition or expression?</strong> The <code>Keratinocyte</code> pseudobulk mixes basal, spinous, granular and activated keratinocytes. In Session 2, activated keratinocytes (KRT6, KRT16, S100A8/9) were 64% from lesional skin. If lesional samples simply contain more activated keratinocytes, some &quot;DE genes&quot; may reflect a change in the mix of keratinocyte types, not a change inside the same cells. How could you check this? (Hint: run Part 3 for one sub-type only. In <code>MAJOR_TYPES</code>, give <code>&quot;Basal KC&quot;</code> its own major type, for example <code>&quot;Basal KC&quot; = &quot;Basal keratinocyte&quot;</code>, and set <code>DE_CELL_TYPE &lt;- &quot;Basal keratinocyte&quot;</code>.)</li>
+<li><strong>Paired vs not paired.</strong> Part 3 (lesional vs non-lesional) is paired; Part 4 (lesional vs healthy) is not. Which result do you trust more, and why? (Different people; the paper&#x27;s healthy samples came from different body sites; no pairing. But Part 4 compares skin that differs more.)</li>
+<li><strong>Pseudobulk vs cells.</strong> How many DE genes would <code>FindMarkers</code> on all cells give, and why should we not trust that number?</li>
+<li><strong>Interferon.</strong> Your interferon score (Part 2) and the interferon genes in the DE result (Part 3): do they tell the same story?</li>
+</ol>
+<p><strong>Question 11.</strong> Write a short results paragraph: one sentence about cell-type proportions, one about the interferon score, and one or two about keratinocyte gene expression (lesional vs non-lesional, and lesional vs healthy). Include the number of patients and how you tested.</p>
+<details>
+<summary>Answer</summary>
+<p>Example from our analysis: &quot;Across 13 healthy donors and 7 lupus patients, cell-type proportions varied widely between samples, and no major cell type differed significantly between conditions (Wilcoxon tests on per-sample percentages, BH-adjusted p &gt; 0.2). The keratinocyte interferon-α score was higher in both non-lesional (p = 0.002) and lesional (p = 0.01) lupus skin than in healthy skin, but did not differ between paired lesional and non-lesional samples (p = 0.55). Consistent with this, pseudobulk DESeq2 analysis of keratinocytes from 7 paired samples (design ~ patient + condition) found only 6 genes up and none down in lesional skin (adjusted p &lt; 0.05), and no interferon-stimulated gene among them. In contrast, lesional keratinocytes differed strongly from those of the 13 healthy donors (unpaired design ~ condition; 598 genes up and 471 down), with 46 of 95 Hallmark interferon-α genes significantly up.&quot;</p>
+</details>
+<hr>
+<h3 id="running-it-as-a-job-instead">Running it as a job instead</h3>
+<p>You can run the whole script as a job with <code>sbatch s3_01_cell_types_to_disease_job.sh</code> (4 cores, 24 GB, 30 minutes; the whole script takes about 2 minutes and uses about 15 GB of memory). Today, run it in RStudio, so you can look at each result.</p>
+<hr>
+<h2 id="takeaways">Takeaways</h2>
+<p><strong>Three things to carry forward:</strong></p>
+<ol>
+<li>The unit of replication is the <strong>person</strong> (the sample), not the cell. Count, average and add up per sample before you test.</li>
+<li>Pseudobulk + DESeq2 turns single-cell data into a design you know from bulk RNA-seq; a paired design (<code>~ patient + condition</code>) removes person-to-person differences.</li>
+<li>Proportions add up to 100% and depend on how the tissue was dissociated; read them with care.</li>
+</ol>
+<h2 id="homework">Homework</h2>
+<ul>
+<li>Finish Parts 0–4 and save all figures and tables.</li>
+<li>Findings report (your own words, no AI): the questions above, with your numbers and figures, and the paragraph from Question 11.</li>
+<li>Progress report: your settings (<code>MAJOR_TYPES</code>, <code>MIN_PB_CELLS</code>, the comparison), the samples and patients used in the DE, and the number of DE genes.</li>
+<li><strong>Other cell types:</strong> run <code>s3_03_de_other_cell_types.R</code> (in RStudio, or <code>sbatch s3_03_de_other_cell_types_job.sh</code>). It runs the same pseudobulk DE (both comparisons) for fibroblasts, endothelial cells, T cells and myeloid cells, and writes a summary table (<code>../tables/s3_de_summary_other_cell_types.csv</code>). Look at Part 2 of the script first: how many cells of each type does each sample have? In your report, answer: Which cell type has the most DE genes in each comparison? Are interferon genes up in every cell type? Which comparisons lost samples or patients because of too few cells, and how does that affect what you can find?</li>
+</ul>
+<p><strong>Bonus</strong> (choose one):</p>
+<ul>
+<li><strong>Non-lesional vs healthy:</strong> set <code>DE2_CONDITION_1 &lt;- &quot;nonlesional&quot;</code> in SETTINGS and run Part 4 again. How many DE genes? Compare with lesional vs healthy: what does this say about &quot;prelesional&quot; skin?</li>
+</ul>
+<ul>
+<li><strong>Composition vs expression:</strong> run Part 3 for basal keratinocytes only (see the hint in discussion question 1). Do the top genes stay the same?</li>
+<li><strong>The paper&#x27;s own interferon genes:</strong> in SETTINGS set <code>GENESET_FILE &lt;- &quot;../genesets/paper_KC_IFN_signature.txt&quot;</code> and <code>SCORE_NAME &lt;- &quot;paper_KC_IFN_score&quot;</code>, then run Parts 0–2 again. These 140 genes went up when the authors treated keratinocytes with IFN-α (Billi et al. 2022, Data File S2). Does this score give the same picture as the Hallmark score? Which genes are in both sets?</li>
+</ul>
+          <nav class="lab-pager" aria-label="Lab sequence">
+            <a class="pager-prev" href="Lab_scRNAseq_Session2_From_Cells_To_Cell_Types.html"><span>Previous lab: Week 9, Session 2</span>scRNA-seq: From Cells To Cell Types</a>
+            <a class="pager-next" href="../week-10/Lab_Week10_Session1_16S_Amplicon.html"><span>Next lab: Week 10, Session 1</span>From Amplicon Reads to an ASV Table</a>
+          </nav>
+        </article>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Applied Bioinformatics, Department of Biology, Tufts University.
+          Course policies, grading, and due dates are set by the official syllabus.
+        </p>
+        <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">Course repository on GitHub</a>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        var toc = document.querySelector(".toc-details");
+        if (toc && window.matchMedia("(max-width: 860px)").matches) toc.removeAttribute("open");
+      })();
+    </script>
+  </body>
+</html>

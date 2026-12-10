@@ -48,7 +48,7 @@
             <a class="toc-level-3" href="#3-1-filter">3.1 Filter</a>
             <a class="toc-level-3" href="#3-2-count">3.2 Count</a>
             <a class="toc-level-3" href="#3-3-clean-and-mixed-calls">3.3 Clean And Mixed Calls</a>
-            <a class="toc-level-2" href="#going-further-optional">Going Further (Optional)</a>
+            <a class="toc-level-3" href="#3-4-see-the-snps">3.4 See The SNPs</a>
             <a class="toc-level-2" href="#takeaways">Takeaways</a>
             <a class="toc-level-2" href="#software-reference">Software Reference</a>
             </nav>
@@ -66,9 +66,9 @@
 <h2 id="before-you-start">Before You Start</h2>
 <pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
   --mem=32G --time=03:00:00 --pty bash
-hostname
-
-export COURSE=/cluster/tufts/c27sp1bio0196
+hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=&quot;$COURSE/$USER&quot;
 export SHARED=$COURSE/shared/wk4
 
@@ -89,7 +89,7 @@ ln -sf $SHARED/fallback/sample.bam sample.bam
 ln -sf $SHARED/fallback/sample.bam.bai sample.bam.bai</code></pre>
 <hr>
 <h3 id="dataset-identity-matters">Dataset Identity Matters</h3>
-<p>The <a href="https://www.ebi.ac.uk/ena/browser/api/xml/SAMN24477750">BGISEQ BioSample</a> and <a href="https://www.ebi.ac.uk/ena/browser/api/xml/SAMN24477612">HiFi BioSample</a> both identify <strong>S288C</strong>, but they are separate samples, collected almost a year apart. A difference between the reads and the assembly could be an assembly error, a real difference between the two cultures, or a mapping artifact. Treat every call as a candidate to investigate, not as a correction to make.</p>
+<p>The <a href="https://www.ebi.ac.uk/ena/browser/api/xml/SAMN24477750">BGISEQ BioSample</a> and <a href="https://www.ebi.ac.uk/ena/browser/api/xml/SAMN24477612">HiFi BioSample</a> both identify <strong>S288C</strong>, but they are separate samples, collected almost a year apart. A difference between the reads and the assembly could be an assembly error, a real difference between the two cultures, or a mapping artifact. Treat every call as a candidate to investigate, not as a correction to make. Section 3.4 shows how different the two samples turn out to be.</p>
 <h2 id="part-1-submit-the-caller-now">Part 1: Submit The Caller, Now</h2>
 <h3 id="1-1-the-files-every-caller-expects">1.1 The Files Every Caller Expects</h3>
 <pre class="lab-code"><code class=" language-bash">samtools faidx asm.fa
@@ -146,8 +146,9 @@ bcftools view -m 2 -M 2 -v snps peek.vcf.gz -Oz -o peek.snps.vcf.gz</code></pre>
 <p>We focus on <strong>biallelic SNPs</strong>: one reference base and one alternative base. <code>-m 2 -M 2</code> keeps records with exactly two alleles in total; <code>-v snps</code> keeps SNPs. This makes the two-number allele-depth calculation below unambiguous.</p>
 <p>If this interval has no SNPs, use the worked allele-depth examples below and return to the whole-genome calls in Part 3. An empty interval alone does not mean the caller failed. An instructor-prepared peek file from the same reference and haploid model can also be used to save class time.</p>
 <h3 id="2-1-header-and-records">2.1 Header And Records</h3>
-<pre class="lab-code"><code class=" language-bash">bcftools view -h peek.snps.vcf.gz | grep -E &#x27;^##(contig|FORMAT)&#x27; | cut -c1-80 | head -8
-bcftools view -H peek.snps.vcf.gz | head -3 | cut -c1-150</code></pre>
+<pre class="lab-code"><code class=" language-bash">bcftools view -h peek.snps.vcf.gz | grep -E &#x27;^##(contig|FORMAT)&#x27; | cut -c1-80 | sed -n &#x27;1,8p&#x27;
+bcftools view -H peek.snps.vcf.gz | sed -n &#x27;1,3p&#x27; | cut -c1-150</code></pre>
+<p>As in Lab 4A, <code>sed -n &#x27;1,8p&#x27;</code> prints the first lines without stopping early, so no command reports a <code>Broken pipe</code>.</p>
 <p>The <code>##contig</code> lines list the assembly&#x27;s contig names and lengths, like a BAM&#x27;s <code>@SQ</code>. These help check compatibility, but matching names and lengths do not prove that two FASTA files contain identical sequences. Keep the actual reference used for calling.</p>
 <h3 id="2-2-genotypes-and-read-support">2.2 Genotypes And Read Support</h3>
 <pre class="lab-code"><code class=" language-bash">bcftools query -f &#x27;[%GT]\n&#x27; peek.snps.vcf.gz | sort | uniq -c
@@ -163,6 +164,9 @@ bcftools query -f &#x27;%POS\t%REF\t%ALT\t%QUAL\t[%AD]\t%INFO/DP\t%INFO/MQ\n&#x2
 <p>A fraction of 0.3 to 0.6 shows mixed read support. One possible explanation is mismapping: reads from different repeat copies were placed at the same locus. Elevated depth can support that explanation. MQ may be low where several similar copies remain in the assembly, but can stay high when the assembly has collapsed them into one apparent location; it is not guaranteed to be 60.</p>
 <p>Contamination, a mixed culture, or an incorrect ploidy assumption are other possibilities. Organelle contigs also need separate interpretation. Haploid calling may omit mixed sites or report an alternative allele; the genotype alone does not describe the mixture.</p>
 </details>
+<p>Figure 1 shows the three situations behind an alternative allele fraction in a haploid genome.</p>
+<p><img src="assets/variant-calling/allele-fraction-pileups.png" alt="Three pileups at one site in a haploid genome. Real difference: all 10 reads carry the new base, AD 0,10, fraction 1.0, normal depth, a clean call. Sequencing error: 1 of 10 reads carries a wrong base, AD 9,1, fraction 0.1, usually not called. Reads from a repeat: 20 reads, half of them from another copy carrying a different base, AD 10,10, fraction 0.5 at double depth, a mixed call." loading="lazy" decoding="async"></p>
+<p><em>Figure 1. In a haploid genome, a real difference is carried by nearly every read. A fraction near 0.5, especially at unusually high depth, points to reads from more than one copy of a sequence piling onto one place.</em></p>
 <p><strong>Checkpoint 2.</strong> Everyone can read a VCF record and calculate an alternative allele fraction.</p>
 <hr>
 <h2 id="part-3-what-the-whole-genome-says-about-your-assembly">Part 3: What The Whole Genome Says About Your Assembly</h2>
@@ -211,7 +215,7 @@ bcftools index -f calls.pass.snps.vcf.gz</code></pre>
   bcftools view -H &quot;$f&quot; | wc -l
 done</code></pre>
 <h3 id="3-3-clean-and-mixed-calls">3.3 Clean And Mixed Calls</h3>
-<p>For this summary, label SNPs with alternative allele fraction <strong>0.8 or more</strong> &quot;clean&quot; and the rest &quot;mixed&quot;. These are teaching labels for read support; &quot;clean&quot; does not prove that a call is true or that the assembly is wrong.</p>
+<p>For this summary, label SNPs with alternative allele fraction <strong>0.8 or more</strong> &quot;clean&quot; and the rest &quot;mixed&quot; (Figure 1). These are teaching labels for read support; &quot;clean&quot; does not prove that a call is true or that the assembly is wrong.</p>
 <p>Save the group for each SNP so the depth and contig summaries use the same groups:</p>
 <pre class="lab-code"><code class=" language-bash">bcftools query -f &#x27;%CHROM\t%POS\t%INFO/DP\t[%AD]\n&#x27; calls.pass.snps.vcf.gz \
   | awk -F&#x27;[\t,]&#x27; &#x27;BEGIN {OFS=&quot;\t&quot;; print &quot;contig&quot;, &quot;position&quot;, &quot;depth&quot;, &quot;group&quot;}
@@ -247,36 +251,127 @@ awk &#x27;$1==&quot;total&quot; {print &quot;genome-wide mean depth:&quot;, $4}&
 <p>It may be an error in the HiFi assembly, or a real difference between the two separately collected S288C cultures. Consistent, well-mapped original HiFi support for the alternative allele would favor an assembly error; HiFi support for the reference would favor a difference between cultures. Check for mapping artifacts and mixed evidence before treating either pattern as proof. Do not change the assembly on the BGISEQ evidence alone.</p>
 </details>
 <p><strong>Checkpoint 3.</strong> Counts before and after SNP filtering are recorded, with an interpretation of the observed support groups, including an absent group if applicable.</p>
-<hr>
-<h2 id="going-further-optional">Going Further (Optional)</h2>
-<p>For those who finish early:</p>
-<ul>
-<li><strong>A second caller.</strong> DeepVariant also supports haploid calling through <code>--haploid_contigs</code>, which takes the names of this assembly&#x27;s contigs. Comparing two callers requires normalising both VCFs first (<code>bcftools norm -f asm.fa -m -any</code>) and then intersecting them (<code>bcftools isec</code>).</li>
-<li><strong>Which calls touch a gene?</strong> Annotate the filtered calls against your Week 3 BRAKER3 gene models. VEP needs to know which transcripts code for protein, and BRAKER3 does not say, so add that attribute while preparing the file:</li>
-</ul>
-<p>First select the annotation and the exact FASTA it describes. For your own Week 3 annotation:</p>
-<pre class="lab-code"><code class=" language-bash">ANNOTATION_ASM=&quot;$MYWORK/week-03/session-02/asm.fa&quot;
-GFF=&quot;$MYWORK/week-03/session-02/braker/braker.gff3&quot;</code></pre>
-<p>If you used the staged callset, use these assignments instead:</p>
-<pre class="lab-code"><code class=" language-bash">ANNOTATION_ASM=&quot;$SHARED/fallback/asm.fa&quot;
-GFF=&quot;$SHARED/fallback/braker.gff3&quot;</code></pre>
-<p>The following block runs annotation only if the annotation FASTA matches the calling reference and the GFF exists:</p>
-<pre class="lab-code"><code class=" language-bash">if [ -s &quot;$GFF&quot; ] &amp;&amp; cmp -s asm.fa &quot;$ANNOTATION_ASM&quot;; then
-  samtools faidx asm.fa
-  grep -v &#x27;^#&#x27; &quot;$GFF&quot; \
-    | awk -F&#x27;\t&#x27; &#x27;BEGIN {OFS=&quot;\t&quot;} $3==&quot;mRNA&quot; || $3==&quot;transcript&quot; {sub(/;$/, &quot;&quot;, $9); $9 = $9 &quot;;biotype=protein_coding&quot;} {print}&#x27; \
-    | sort -k1,1 -k4,4n -k5,5n | bgzip -c &gt; braker.gff3.gz
-  tabix -f -p gff braker.gff3.gz
-  module load vep
-  vep \
-    -i calls.pass.snps.vcf.gz --gff braker.gff3.gz --fasta asm.fa \
-    --tab --fields &quot;Location,Allele,Feature,Consequence&quot; \
-    -o calls.vep.tsv --force_overwrite --no_stats 2&gt; vep.log
-  grep -v &#x27;^#&#x27; calls.vep.tsv | cut -f4 | tr &#x27;,&#x27; &#x27;\n&#x27; | sort | uniq -c | sort -rn
-else
-  echo &quot;Stop: the annotation is missing or its FASTA differs from the calling reference.&quot;
-fi</code></pre>
-<p>The core subset contains SNPs, so expect consequences such as synonymous or missense changes. Exploring indel consequences such as frameshifts requires a separately assessed indel callset. A consequence label is not proof that the assembly is wrong.</p>
+<h3 id="3-4-see-the-snps">3.4 See The SNPs</h3>
+<p>A picture shows patterns that counts hide: where the SNPs sit, how mixed they are, and what the filters removed. First write one table of every biallelic SNP, this time labelling the calls that fail the Section 3.1 filters instead of removing them:</p>
+<pre class="lab-code"><code class=" language-bash">bcftools filter -s hardfail -e &#x27;QD&lt;2 || FS&gt;60 || MQ&lt;40 || SOR&gt;3&#x27; calls.snps.vcf.gz \
+  | bcftools query -f &#x27;%CHROM\t%POS\t%FILTER\t%INFO/DP\t%INFO/QD\t%INFO/MQ\t[%AD]\n&#x27; \
+  &gt; snps_for_plots.tsv
+head -3 snps_for_plots.tsv
+[ -s asm.fa.fai ] || samtools faidx asm.fa     # contig lengths for the map</code></pre>
+<p>Column 3 is <code>PASS</code> for calls that pass and <code>hardfail</code> for the rest. Now draw three images from it with R:</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; plot_snps.R &lt;&lt;&#x27;EOF&#x27;
+# Three pictures of the SNP calls: where they are, how mixed they are, and what the filters removed
+if (capabilities(&quot;cairo&quot;)) options(bitmapType = &quot;cairo&quot;)   # draw PNGs without a display
+
+snps &lt;- read.delim(&quot;snps_for_plots.tsv&quot;, header = FALSE, na.strings = &quot;.&quot;,
+                   col.names = c(&quot;contig&quot;, &quot;pos&quot;, &quot;filter&quot;, &quot;dp&quot;, &quot;qd&quot;, &quot;mq&quot;, &quot;ad&quot;))
+fai &lt;- read.delim(&quot;asm.fa.fai&quot;, header = FALSE)[, 1:2]
+names(fai) &lt;- c(&quot;contig&quot;, &quot;length&quot;)
+depth &lt;- read.delim(&quot;call_depth.mosdepth.summary.txt&quot;)
+mean_depth &lt;- depth$mean[depth$chrom == &quot;total&quot;]
+
+# fraction of reads with the new base, and the same groups as Section 3.3
+ad &lt;- do.call(rbind, strsplit(snps$ad, &quot;,&quot;))
+snps$af &lt;- as.numeric(ad[, 2]) / (as.numeric(ad[, 1]) + as.numeric(ad[, 2]))
+snps$group &lt;- ifelse(snps$filter != &quot;PASS&quot;, &quot;filtered out&quot;,
+                     ifelse(snps$af &gt;= 0.8, &quot;clean&quot;, &quot;mixed&quot;))
+col &lt;- c(clean = &quot;#1f77b4&quot;, mixed = &quot;#e6550d&quot;, &quot;filtered out&quot; = &quot;grey65&quot;)
+
+# 1. where the SNPs are, on every contig of 100 kb or more
+big &lt;- fai[fai$length &gt;= 1e5, ]
+big &lt;- big[order(big$length), ]
+y &lt;- match(snps$contig, big$contig)
+png(&quot;snp_map.png&quot;, width = 1600, height = 1000, res = 150)
+par(mar = c(4, 8, 4, 1))
+plot(NA, xlim = c(0, max(big$length) / 1e6), ylim = c(0.5, nrow(big) + 0.5), yaxt = &quot;n&quot;,
+     xlab = &quot;Position (Mb)&quot;, ylab = &quot;&quot;, main = &quot;Where the SNPs are&quot;)
+axis(2, at = seq_len(nrow(big)), labels = big$contig, las = 1, cex.axis = 0.7)
+segments(0, seq_len(nrow(big)), big$length / 1e6, seq_len(nrow(big)), col = &quot;grey85&quot;, lwd = 4)
+for (g in names(col)) {
+  k &lt;- snps$group == g &amp; !is.na(y)
+  segments(snps$pos[k] / 1e6, y[k] - 0.35, snps$pos[k] / 1e6, y[k] + 0.35, col = col[g], lwd = 1.5)
+}
+legend(&quot;bottomright&quot;, legend = names(col), col = col, lwd = 3, bty = &quot;n&quot;, cex = 0.8)
+mtext(sprintf(&quot;%d of %d SNPs are on contigs shorter than 100 kb and not shown&quot;,
+              sum(is.na(y)), nrow(snps)), side = 3, line = 0.3, cex = 0.75)
+invisible(dev.off())
+
+# 2. how mixed each SNP is, against its depth
+k &lt;- !is.na(snps$dp) &amp; snps$dp &gt; 0 &amp; !is.na(snps$af)
+png(&quot;snp_af_depth.png&quot;, width = 1600, height = 1000, res = 150)
+par(mar = c(5, 4, 4, 12))   # room for the legend on the right
+plot(snps$dp[k], snps$af[k], log = &quot;x&quot;, col = col[snps$group[k]], pch = 19, cex = 0.8, ylim = c(0, 1),
+     xlab = &quot;Depth at the SNP (DP, log scale)&quot;, ylab = &quot;Fraction of reads with the new base&quot;,
+     main = &quot;How mixed each SNP is&quot;)
+abline(h = 0.8, lty = 2, col = &quot;grey30&quot;)
+abline(v = mean_depth, lty = 3, col = &quot;grey30&quot;)
+legend(&quot;topleft&quot;, inset = c(1.02, 0), xpd = TRUE,
+       legend = c(names(col), &quot;clean cut-off (0.8)&quot;, &quot;genome-wide mean depth&quot;),
+       col = c(col, &quot;grey30&quot;, &quot;grey30&quot;), pch = c(19, 19, 19, NA, NA), lty = c(NA, NA, NA, 2, 3),
+       bty = &quot;n&quot;, cex = 0.8)
+invisible(dev.off())
+
+# 3. what the filters removed: calls left of each red line failed
+png(&quot;snp_filters.png&quot;, width = 1600, height = 750, res = 150)
+par(mfrow = c(1, 2))
+hist(snps$qd, breaks = 40, col = &quot;grey75&quot;, border = &quot;white&quot;, xlab = &quot;QD&quot;,
+     main = &quot;Quality per read (QD); red: filter cut-off&quot;)
+abline(v = 2, col = &quot;red&quot;, lwd = 2)
+hist(snps$mq, breaks = 40, col = &quot;grey75&quot;, border = &quot;white&quot;, xlab = &quot;MQ&quot;,
+     main = &quot;Mapping quality (MQ); red: filter cut-off&quot;)
+abline(v = 40, col = &quot;red&quot;, lwd = 2)
+invisible(dev.off())
+
+print(table(snps$group))
+EOF
+
+module load r
+Rscript plot_snps.R
+ls -lh snp_map.png snp_af_depth.png snp_filters.png</code></pre>
+<p>The script uses the same groups as Section 3.3, clean for an alternative allele fraction of 0.8 or more and mixed below it, plus a third group for the calls the filters removed. Open the images through OnDemand (<strong>Files</strong>), or copy them to your computer:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Image</th>
+<th>What it shows</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>snp_map.png</code></td>
+<td>Each SNP&#x27;s position along every contig of 100 kb or more</td>
+</tr>
+<tr>
+<td><code>snp_af_depth.png</code></td>
+<td>Each SNP&#x27;s fraction of reads with the new base, against its depth, with the genome-wide mean depth from Section 3.3</td>
+</tr>
+<tr>
+<td><code>snp_filters.png</code></td>
+<td>QD and MQ for every SNP, with the filter cut-offs in red</td>
+</tr>
+</tbody>
+</table></div>
+<p>Figures 2 to 4 show these three images from one run of this lab, made with the class assembly and two million read pairs. Yours should look very similar; compare them with your own before answering.</p>
+<p><img src="assets/variant-calling/snp-map.png" alt="SNP positions along the 25 contigs of 100 kb or more, from one run of this lab with 63,707 SNPs. Every chromosome-scale contig is almost solid blue with clean SNPs. Grey filtered calls gather at contig ends and cover two short contigs. Orange mixed calls are few and scattered. A few short contigs carry no SNPs." loading="lazy" decoding="async"></p>
+<p><em>Figure 2. Where the SNPs are. Clean SNPs (blue) cover every chromosome-scale contig, so densely that the ticks merge into bars. Filtered calls (grey) gather at contig ends.</em></p>
+<p><img src="assets/variant-calling/snp-allele-fraction-depth.png" alt="Fraction of reads with the new base against depth, on a log scale. Clean SNPs lie along the top near 1 at every depth, with curved bands just below 1. Mixed SNPs form a cloud at fractions of 0.5 to 0.75 and depths of 50 to 150, to the right of the genome-wide mean depth of about 35. Filtered calls are spread below 0.8, mostly at lower depth." loading="lazy" decoding="async"></p>
+<p><em>Figure 3. How mixed each SNP is. Clean SNPs sit near 1 at every depth; mixed SNPs gather at fractions of about 0.5 to 0.7, two to four times the genome-wide mean depth (dotted line).</em></p>
+<p><img src="assets/variant-calling/snp-filters.png" alt="Histograms of QD and MQ for every SNP, with the filter cut-offs in red. QD peaks near 30 with a small tail near zero; nearly every SNP has an MQ of 60." loading="lazy" decoding="async"></p>
+<p><em>Figure 4. What the filters removed. Most SNPs lie far from both cut-offs, so the filters remove only a small tail.</em></p>
+<p><strong>Question 5.</strong> In the map, where do the filtered calls gather? In the second image, where do the mixed SNPs sit relative to the mean-depth line, and what are the curved bands just below 1? What did the filters remove?</p>
+<details>
+<summary>Answer</summary>
+<p><strong>The map.</strong> SNPs cover every chromosome-scale contig, so densely that the ticks merge into solid bars; Question 6 asks what that means. Filtered calls gather at contig ends, where repeats near the telomeres leave reads with low mapping quality, and they dominate two short contigs that are probably repeat-rich. A few short contigs carry no SNPs at all. Check their depth in Lab 4A&#x27;s per-contig table: a contig that reads barely reach cannot show SNPs.</p>
+<p><strong>Allele fraction against depth.</strong> Clean SNPs lie along the top, near 1 at every depth. The curved bands just below 1 are SNPs with exactly one, two or three reads carrying the reference base: their fraction is 1 − 1/DP, 1 − 2/DP and so on, which rises toward 1 as depth grows. Mixed SNPs form a cloud at fractions of 0.5 to 0.7 and depths of 50 to 150, two to four times the mean depth. That is the signature of a duplicated region collapsed into one assembled copy: reads from a slightly different second copy pile onto the first, as in Figure 1.</p>
+<p>Some clean calls rest on one to five reads. None of the filters tests depth, so a single read can pass as a clean SNP. Adding <code>INFO/DP&lt;10</code> to the filter expression would remove them.</p>
+<p><strong>The filters.</strong> QD peaks near 30, and nearly every SNP has an MQ of 60: most calls are well supported by uniquely placed reads. So the filters remove only a small tail, mostly calls with low QD and the few in repeats with low MQ.</p>
+</details>
+<p><strong>Question 6.</strong> Your run found tens of thousands of SNPs. Estimate the SNPs per kilobase: number of SNPs ÷ (12,100,000 ÷ 1,000), using the count before filtering from Section 3.2. A good HiFi assembly makes fewer than one error per 100 kb, and two cultures of one strain differ by at most a few dozen mutations. What do most of your SNPs measure?</p>
+<details>
+<summary>Answer</summary>
+<p>For the run in Figure 2: 63,707 ÷ 12,100 ≈ 5.3 SNPs per kilobase, about one base in 190. That is hundreds of times more than assembly errors could explain: at one error per 100 kb, the whole 12.1 Mb assembly would hold about 120. It is also far more than two cultures of one strain accumulate. Clean SNPs spread evenly along every chromosome are what two genetically different strains look like.</p>
+<p>So although both BioSamples are labelled S288C, the BGISEQ reads and the HiFi assembly almost certainly come from different strain backgrounds. Most of these SNPs measure differences between the two samples, not errors in your assembly. To measure assembly errors, you would need reads from the same DNA, such as the HiFi reads the assembly was built from.</p>
+<p>The general lesson goes back to Week 1: a metadata label is a claim, and the data can contradict it. Check that two datasets come from the same organism before you interpret their differences.</p>
+</details>
+<p><strong>Checkpoint 4.</strong> Everyone has three images of their SNPs, can explain where the mixed calls sit, and has estimated SNPs per kilobase.</p>
 <hr>
 <h2 id="takeaways">Takeaways</h2>
 <div class="table-wrap"><table>
@@ -305,23 +400,27 @@ fi</code></pre>
 <td>Select biallelic SNPs</td>
 <td><code>bcftools view -m 2 -M 2 -v snps</code></td>
 </tr>
+<tr>
+<td>Picture the SNPs</td>
+<td><code>bcftools query</code> into a table, then <code>Rscript plot_snps.R</code></td>
+</tr>
 </tbody>
 </table></div>
-<p><strong>Three things to carry forward:</strong></p>
+<p><strong>Four things to carry forward:</strong></p>
 <ol>
 <li>A genotype is a model&#x27;s interpretation of the reads. Set the ploidy to match the organism.</li>
 <li>A real difference at a single-copy haploid nuclear locus should have alternative support close to 1. Mixed support needs investigation; its absence from a filtered callset does not rule out mapping problems.</li>
 <li>A clean call is a candidate: it can be an assembly error or a real difference between samples, and additional evidence, such as well-mapped original HiFi reads, helps distinguish those explanations.</li>
+<li>A metadata label is a claim. Tens of thousands of evenly spread differences mean two genetically different samples, whatever the records say.</li>
 </ol>
 <h2 id="software-reference">Software Reference</h2>
 <ul>
 <li><a href="https://gatk.broadinstitute.org/hc/en-us/articles/5358864757787-HaplotypeCaller">GATK HaplotypeCaller</a></li>
 <li><a href="https://gatk.broadinstitute.org/hc/en-us/articles/360035531112--How-to-Filter-variants-either-with-VQSR-or-by-hard-filtering">GATK hard-filtering guidance</a></li>
-<li><a href="https://github.com/google/deepvariant/blob/r1.6/docs/deepvariant-haploid-support.md">DeepVariant haploid support</a></li>
 </ul>
           <nav class="lab-pager" aria-label="Lab sequence">
             <a class="pager-prev" href="Lab_Week04_Session1_Alignment_QC.html"><span>Previous lab: Week 4, Session 1</span>Alignment QC</a>
-            <a class="pager-next" href="../week-10/Lab_Week10_Session1_16S_Amplicon.html"><span>Next lab: Week 10, Session 1</span>From Amplicon Reads to an ASV Table</a>
+            <a class="pager-next" href="../week-08/Lab_scRNAseq_Session1_From_Reads_To_Counts.html"><span>Next lab: Week 8, Session 1</span>scRNA-seq: From Reads To Counts</a>
           </nav>
         </article>
       </div>

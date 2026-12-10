@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Week 10 Session 2: Shotgun Profiles with nf-core/taxprofiler for Applied Bioinformatics, Tufts University.">
+    <title>Week 10 Session 2: Shotgun Profiles with nf-core/taxprofiler | Applied Bioinformatics</title>
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="../../assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../../styles.css">
+    <script src="../../assets/lab-code-copy.js" defer></script>
+  </head>
+  <body class="doc-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="institution-bar">
+      <div class="wrap">
+        <a href="https://www.tufts.edu">Tufts University</a>
+        <span>Department of Biology</span>
+      </div>
+    </div>
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a class="site-title" href="../../index.html">Applied Bioinformatics</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="../../index.html#labs">Schedule</a>
+          <a href="../../readings/index.html">Readings</a>
+          <a href="../../index.html#setup">Setup</a>
+          <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main class="lab-main wrap" id="main">
+      <div class="lab-shell">
+        <aside class="lab-toc" aria-label="Table of contents">
+          <a class="back-link" href="../../index.html#labs">Back to schedule</a>
+          <details class="toc-details" open>
+            <summary>On this page</summary>
+            <nav>
+            <a class="toc-level-2" href="#before-you-start">Before You Start</a>
+            <a class="toc-level-2" href="#nf-core-taxprofiler-who-is-there-and-how-much">nf-core/taxprofiler: Who Is There, And How Much?</a>
+            <a class="toc-level-2" href="#part-1-prepare-the-inputs">Part 1: Prepare The Inputs</a>
+            <a class="toc-level-3" href="#1-1-the-samplesheet">1.1 The Samplesheet</a>
+            <a class="toc-level-3" href="#1-2-the-database-sheet">1.2 The Database Sheet</a>
+            <a class="toc-level-3" href="#1-3-the-paths-for-the-form">1.3 The Paths For The Form</a>
+            <a class="toc-level-2" href="#part-2-launch-nf-core-taxprofiler-from-ondemand">Part 2: Launch nf-core/taxprofiler From OnDemand</a>
+            <a class="toc-level-2" href="#after-class-check-the-run">After Class: Check The Run</a>
+            <a class="toc-level-2" href="#part-3-read-your-profiles">Part 3: Read Your Profiles</a>
+            <a class="toc-level-3" href="#3-1-what-qc-and-host-removal-took-away">3.1 What QC And Host Removal Took Away</a>
+            <a class="toc-level-3" href="#3-2-one-sample-two-confidence-settings">3.2 One Sample, Two Confidence Settings</a>
+            <a class="toc-level-3" href="#3-3-what-bracken-adds">3.3 What Bracken Adds</a>
+            <a class="toc-level-2" href="#part-4-the-whole-cohort">Part 4: The Whole Cohort</a>
+            <a class="toc-level-2" href="#takeaways">Takeaways</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="lab-article">
+          <header class="lab-hero">
+            <p class="lab-label">Week 10, Session 2</p>
+            <h1>Shotgun Profiles with nf-core/taxprofiler</h1>
+            <p><a href="../../readings/index.html#week-10-session-2">Reading materials for this lab</a></p>
+          </header>
+          <blockquote>You will run nf-core/taxprofiler from Open OnDemand to find out who is in six stool metagenomes. In class you prepare the inputs and launch the run. After class you read what it produced, then look at the same results for the whole cohort.</blockquote>
+<hr>
+<h2 id="before-you-start">Before You Start</h2>
+<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 \
+  --mem=8G --time=03:00:00 --pty bash
+hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
+export MYWORK=&quot;$COURSE/$USER&quot;
+export SHARED=$COURSE/shared/wk10
+export D=$SHARED/shotgun
+export REF=$COURSE/shared/reference
+export W=$MYWORK/week-10/session-02
+
+mkdir -p $W &amp;&amp; cd $W
+ls $D</code></pre>
+<p><code>$COURSE</code> is the shared course allocation, <code>$MYWORK</code> is your own directory in it, <code>$SHARED</code> holds this week&#x27;s staged data, and <code>$REF</code> holds the course&#x27;s reference databases, including the Kraken2 database you profile against today. You read both but do not change them. <code>$W</code> is today&#x27;s working directory.</p>
+<p>The data are 55 stool metagenomes, 27 from people with colorectal cancer and 28 controls, recruited at four clinical sites (Hannigan et al. 2018, <em>mBio</em>, PMID 30459201). They were sequenced as 2 × 125 bp Illumina reads and downloaded for you in advance with nf-core/fetchngs. In <code>$D</code> you will find:</p>
+<ul>
+<li><code>reads/</code>: each sample&#x27;s two read files, from <code>s01_R1.fastq.gz</code> to <code>s55_R2.fastq.gz</code></li>
+<li><code>metadata.tsv</code>: each sample&#x27;s group (<code>CRC</code> or <code>control</code>) and recruitment site</li>
+<li><code>cohort/</code>: the results of the same pipeline run on all 55 samples, for Part 4</li>
+</ul>
+<p>You will launch the pipeline from an Open OnDemand app. The app turns the pipeline&#x27;s parameters into a form and submits the run as a job for you. Use the shell only to write the input files and, after class, to read the results.</p>
+<hr>
+<h2 id="nf-core-taxprofiler-who-is-there-and-how-much">nf-core/taxprofiler: Who Is There, And How Much?</h2>
+<p>A shotgun metagenome is the DNA of a whole sample, broken at random and sequenced: millions of short reads from hundreds of species, mixed together, with nothing to say which genome each read came from. <a href="https://nf-co.re/taxprofiler/2.0.1/">nf-core/taxprofiler</a> names the organisms in each sample and estimates their shares by comparing every read with a database built from reference genomes. It never joins reads together: each read is judged on its own.</p>
+<p><img src="assets/shotgun/taxprofiler-metro-map.png" alt="The nf-core/taxprofiler 2.0 metro map. FASTQ reads enter on the left: short reads follow a blue line through adapter trimming and merging (fastp or AdapterRemoval, then FastQC), coverage estimation, complexity filtering and host removal (Bowtie2, samtools stats); long reads follow a yellow line through their own trimming, length filtering and host removal. The lines merge, run merging joins runs of one sample, and the reads enter a block of 13 taxonomic classifiers, among them Kraken2 followed by Bracken and Krona. Each classifier can use several databases, and Taxpasta can standardise their outputs into TSV tables, while MultiQC summarises the log files into an HTML report. Open circles mark steps you switch on; filled circles mark steps that run unless switched off." loading="lazy" decoding="async"></p>
+<p><em>Figure 1. Everything nf-core/taxprofiler 2.0 can do, drawn as a metro map. Today&#x27;s run follows the blue short-read line through fastp and FastQC, then host removal with Bowtie2 and samtools stats, and enters the classification block on the Kraken2 row, through Bracken and Krona; MultiQC collects the logs at the end. Open circles are steps you must switch on in the form, such as host removal (<code>perform_shortread_hostremoval</code>), Kraken2 (<code>run_kraken2</code>), Bracken (<code>run_bracken</code>) and Krona (<code>run_krona</code>); the trimming step also needs <code>perform_shortread_qc</code>. Map from the <a href="https://github.com/nf-core/taxprofiler">nf-core/taxprofiler</a> documentation, MIT License. <a href="assets/shotgun/taxprofiler-metro-map.png">Enlarge the map</a>.</em></p>
+<p>You have met nf-core twice already: nf-core/fetchngs in Week 1 and nf-core/genomeassembler in Week 3. taxprofiler works the same way: a pinned release, a fixed container for every tool, a samplesheet as input, and a record in <code>pipeline_info/</code> of what ran. What changes is how you launch it: a form in Open OnDemand instead of a <code>nextflow run</code> command.</p>
+<p>The classifier today is Kraken2. It cuts each read into short overlapping words, called k-mers, and looks each one up in the database, which records the genomes that contain it. The read goes to the most specific taxon that its matching genomes share: a species if only one species has those k-mers, a genus or a family if several do. This is fast enough for millions of reads, but Kraken2 can name only what the database holds. A read from an organism with no relative in the database stays unclassified.</p>
+<p>In Lab 10A you classified copies of one gene, 16S rRNA. Here the reads come from every part of every genome, so the database must hold whole genomes, and close relatives share many of the same k-mers.</p>
+<p>The full pipeline can do much more than today&#x27;s run:</p>
+<ul>
+<li><strong>Read cleaning</strong>: adapter and quality trimming, low-complexity filtering, and removal of host reads, for short and long reads.</li>
+<li><strong>Profiling</strong> with any of 13 tools, among them Kraken2, MetaPhlAn, Centrifuge, Kaiju, mOTUs and sylph, each against as many databases as you list.</li>
+<li><strong>Post-processing</strong>: Bracken abundance estimates, tables in one standard format from every profiler (Taxpasta), Krona charts, and a MultiQC report.</li>
+</ul>
+<p>Two things decide what runs. The database sheet you write in Part 1 lists one profiling run per row: the tool, the database and the settings. A row runs only if its tool is switched on in the form (<code>run_kraken2</code>, <code>run_bracken</code>), and the cleaning steps run only if you switch them on too (<code>perform_shortread_qc</code>, <code>perform_shortread_hostremoval</code>).</p>
+<p>Today&#x27;s run, and where each result lands in its <code>results</code> folder:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Step</th>
+<th>Tool</th>
+<th>Folder in <code>results/</code></th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Check read quality, before and after cleaning</td>
+<td>FastQC</td>
+<td><code>fastqc/raw/</code>, <code>fastqc/processed/</code></td>
+</tr>
+<tr>
+<td>Trim adapters; drop short or low-quality reads</td>
+<td>fastp</td>
+<td><code>fastp/</code></td>
+</tr>
+<tr>
+<td>Remove reads that align to the human genome</td>
+<td>Bowtie2, then samtools stats</td>
+<td><code>bowtie2/align/</code>, <code>samtools/stats/</code></td>
+</tr>
+<tr>
+<td>Classify every read, at two confidence settings</td>
+<td>Kraken2</td>
+<td><code>kraken2/conf0/</code>, <code>kraken2/conf01/</code></td>
+</tr>
+<tr>
+<td>Re-estimate abundance at genus level</td>
+<td>Bracken</td>
+<td><code>bracken/</code></td>
+</tr>
+<tr>
+<td>Browse each profile as a chart</td>
+<td>Krona</td>
+<td><code>krona/</code></td>
+</tr>
+<tr>
+<td>One report for every sample and step</td>
+<td>MultiQC</td>
+<td><code>multiqc/</code></td>
+</tr>
+<tr>
+<td>What ran, with which versions</td>
+<td>Nextflow</td>
+<td><code>pipeline_info/</code></td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h2 id="part-1-prepare-the-inputs">Part 1: Prepare The Inputs</h2>
+<p>An nf-core pipeline reads its samples from a samplesheet: a CSV file with one row per sample. nf-core/taxprofiler also reads a second sheet listing the databases to profile against, and with which settings.</p>
+<h3 id="1-1-the-samplesheet">1.1 The Samplesheet</h3>
+<pre class="lab-code"><code class=" language-bash">printf &quot;sample,run_accession,instrument_platform,fastq_1,fastq_2,fasta\n&quot; &gt; samplesheet.csv
+for s in s01 s02 s03 s04 s05 s06; do
+  printf &quot;%s,%s,ILLUMINA,%s,%s,\n&quot; $s $s $D/reads/${s}_R1.fastq.gz $D/reads/${s}_R2.fastq.gz &gt;&gt; samplesheet.csv
+done
+cat samplesheet.csv</code></pre>
+<p><code>run_accession</code> names the sequencing run; each sample here has one run, so it repeats the sample name. The empty <code>fasta</code> column is for samples supplied as assembled sequences instead of reads.</p>
+<h3 id="1-2-the-database-sheet">1.2 The Database Sheet</h3>
+<pre class="lab-code"><code class=" language-bash">cat &gt; databases.csv &lt;&lt;EOF
+tool,db_name,db_params,db_type,db_path
+kraken2,conf0,--confidence 0,short,$REF/k2_standard_08gb
+kraken2,conf01,--confidence 0.1,short,$REF/k2_standard_08gb
+bracken,genus,--confidence 0.1;-r 100 -l G,short,$REF/k2_standard_08gb
+EOF
+cat databases.csv</code></pre>
+<p>Each row is one profiling run, all against the same Kraken2 Standard-8 database:</p>
+<ul>
+<li><code>conf0</code>: Kraken2 at confidence 0, its default</li>
+<li><code>conf01</code>: Kraken2 at confidence 0.1, which requires part of each read&#x27;s k-mers to agree with its assignment</li>
+<li><code>genus</code>: Kraken2 at confidence 0.1 again, then Bracken, which re-estimates abundance at genus level (<code>-l G</code>). Options before the <code>;</code> go to Kraken2 and options after it to Bracken.</li>
+</ul>
+<p><code>-r</code> is the read length Bracken&#x27;s files were built for. These reads are 125 bp, and the database has Bracken files for 100 and 150 bp but not 125, so use the closest length that is not longer than the reads: <code>-r 100</code>. Listing one database under three names lets a single pipeline run compare the settings side by side.</p>
+<h3 id="1-3-the-paths-for-the-form">1.3 The Paths For The Form</h3>
+<p>The form needs full paths, so print them:</p>
+<pre class="lab-code"><code class=" language-bash">cat &lt;&lt;EOF
+working directory:            $W/taxprofiler
+input:                        $W/samplesheet.csv
+databases:                    $W/databases.csv
+outdir:                       $W/taxprofiler/results
+hostremoval_reference:        $REF/GRCh38.primary_assembly.genome.fa
+shortread_hostremoval_index:  $REF/GRCh38_bowtie2
+EOF</code></pre>
+<p>Keep this output open: you will copy from it into the form.</p>
+<p>taxprofiler removes human reads by aligning every read to the human genome, GRCh38 from GENCODE, and keeping only the reads that do not align. Bowtie2 needs an index of the genome to align against. Building one for a whole human genome is slow, so it was built once for the class: the genome is <code>$REF/GRCh38.primary_assembly.genome.fa</code> and its index is in <code>$REF/GRCh38_bowtie2</code>. Without the index, every run would build its own.</p>
+<p><strong>Checkpoint 1.</strong> Everyone has <code>samplesheet.csv</code>, <code>databases.csv</code> and the list of paths.</p>
+<hr>
+<h2 id="part-2-launch-nf-core-taxprofiler-from-ondemand">Part 2: Launch nf-core/taxprofiler From OnDemand</h2>
+<p>Open <a href="https://ondemand-prod.pax.tufts.edu/">https://ondemand-prod.pax.tufts.edu/</a>, open <strong>Interactive Apps</strong>, and choose <strong>taxprofiler 2.0.1</strong>, listed with the metagenomics apps.</p>
+<p>The fields at the top of the form set up the job that runs Nextflow. Below them, each group of pipeline parameters has a checkbox: tick a group to show its fields. Fill in:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Field</th>
+<th>Set it to</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Number of hours</td>
+<td><code>8</code></td>
+</tr>
+<tr>
+<td>Nextflow version</td>
+<td>leave the default, the newest</td>
+</tr>
+<tr>
+<td>Which Nextflow executor should be used?</td>
+<td><code>slurm</code></td>
+</tr>
+<tr>
+<td>Working directory</td>
+<td><code>working directory</code> from your list</td>
+</tr>
+<tr>
+<td><strong>Input/output options</strong> (tick)</td>
+<td><code>input</code>, <code>databases</code> and <code>outdir</code> from your list</td>
+</tr>
+<tr>
+<td><strong>Preprocessing short-read QC options</strong> (tick)</td>
+<td><code>perform_shortread_qc</code>: <code>true</code></td>
+</tr>
+<tr>
+<td><strong>Preprocessing host removal options</strong> (tick)</td>
+<td><code>perform_shortread_hostremoval</code>: <code>true</code>; <code>hostremoval_reference</code> and <code>shortread_hostremoval_index</code> from your list</td>
+</tr>
+<tr>
+<td><strong>Profiling options</strong> (tick)</td>
+<td><code>run_kraken2</code>: <code>true</code>; <code>run_bracken</code>: <code>true</code></td>
+</tr>
+<tr>
+<td><strong>Postprocessing and visualisation options</strong> (tick)</td>
+<td><code>run_krona</code>: <code>true</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Leave everything else at its default, with <strong>Resume previous run</strong> unticked, and click <strong>Launch</strong>.</p>
+<p>With the <code>slurm</code> executor, the job you launched only runs Nextflow; every step in the table above becomes its own Slurm job, sized by the Tufts nf-core profile, for each sample and each row of your database sheet.</p>
+<p>Once the session is running, its card shows <strong>Open Pipeline Monitor</strong>, for live task progress, and a link to <code>output.log</code>, the run&#x27;s own log. If the run stops with an error, read the end of <code>output.log</code>, fix the cause, and launch again with <strong>Resume previous run</strong> ticked: finished steps are reused.</p>
+<p><strong>Checkpoint 2.</strong> Everyone has a taxprofiler session queued or running. That is all for class time.</p>
+<hr>
+<h2 id="after-class-check-the-run">After Class: Check The Run</h2>
+<p>Get a compute node and set your paths again, as in <strong>Before You Start</strong>. A session card saying <strong>Completed</strong> does not prove the pipeline succeeded; Nextflow&#x27;s own record does:</p>
+<pre class="lab-code"><code class=" language-bash">module load nextflow
+cd $W/taxprofiler &amp;&amp; nextflow log
+cd $W</code></pre>
+<p><code>STATUS</code> should read <code>OK</code> for your latest run. <code>ERR</code> means the run failed: open its <code>output.log</code> from the session card, as in Part 2.</p>
+<hr>
+<h2 id="part-3-read-your-profiles">Part 3: Read Your Profiles</h2>
+<pre class="lab-code"><code class=" language-bash">T=$W/taxprofiler/results
+ls $T</code></pre>
+<h3 id="3-1-what-qc-and-host-removal-took-away">3.1 What QC And Host Removal Took Away</h3>
+<p>Open <code>$T/multiqc/multiqc_report.html</code> through OnDemand (<strong>Files</strong>). Look at the <strong>General Statistics</strong> table, then the <strong>fastp</strong> and <strong>Bowtie 2</strong> sections: Bowtie 2 is the aligner that matched reads to the human genome.</p>
+<p><strong>Question 1.</strong> What share of each sample&#x27;s reads did fastp remove, and what share of the rest aligned to the human genome? Why remove human reads before profiling, when the Kraken2 database contains the human genome and would simply call them human?</p>
+<details><summary>Answer</summary>
+<p>fastp usually removes a small share: reads that were too short after adapter trimming, or of low quality. The human share of stool is usually small too, but it varies between samples.</p>
+<p>Removing human reads matters for two reasons. They are personal genetic data: a study shares its microbial reads, not its participants&#x27; genomes. And left in, they become a &quot;taxon&quot; in every profile: <em>Homo sapiens</em> would take a share of each sample that has nothing to do with its microbes, and shift every other taxon&#x27;s relative abundance with it.</p>
+</details>
+<h3 id="3-2-one-sample-two-confidence-settings">3.2 One Sample, Two Confidence Settings</h3>
+<pre class="lab-code"><code class=" language-bash">for c in conf0 conf01; do
+  awk -F&#x27;\t&#x27; -v c=$c &#x27;$4==&quot;U&quot; {u=$2} $4==&quot;R&quot; {r=$2}
+    $4==&quot;S&quot; {n++; if ($2&gt;=10) m++}
+    END {printf &quot;%-7s classified %5.1f%%   species %4d   with 10+ reads %4d\n&quot;, c, 100*r/(u+r), n, m}&#x27; \
+    $T/kraken2/$c/s01_*report.txt
+done</code></pre>
+<p>A Kraken2 report&#x27;s columns are: percentage of reads, reads in the clade, reads assigned to this exact node, rank code (<code>U</code> unclassified, <code>R</code> root, <code>S</code> species), NCBI taxonomy ID, and the indented name. With paired reads, each pair counts once.</p>
+<p>Now look at the tail of the default run:</p>
+<pre class="lab-code"><code class=" language-bash">awk -F&#x27;\t&#x27; &#x27;$4==&quot;S&quot; &amp;&amp; $2&lt;10 {sub(/^ +/, &quot;&quot;, $6); print $2&quot;\t&quot;$6}&#x27; \
+  $T/kraken2/conf0/s01_*report.txt | sort -n | tail -15</code></pre>
+<p><strong>Question 2.</strong> How many species does the default run report, and how many have ten or more reads? What happened to the rest at confidence 0.1?</p>
+<details><summary>Answer</summary>
+<p>Most of the default species list sits at single-digit read counts: species whose k-mers a few reads happened to match. Confidence 0.1 requires part of each read&#x27;s k-mers to agree with the assignment, and the tail shrinks sharply.</p>
+<p>Read the tail you printed. If it contains a famous pathogen with a handful of reads, you have not found it: that is k-mer sharing between relatives, and it is how clinical metagenomics has embarrassed itself before. Neither threshold is &quot;correct&quot;; state the one you used, and apply an abundance floor as well.</p>
+</details>
+<p><strong>Question 3.</strong> The classified percentage also fell. Is that a loss?</p>
+<details><summary>Answer</summary>
+<p>Only on paper. Raising the confidence moves reads with weak, ambiguous evidence to unclassified instead of forcing them onto a guess. The reads you lost were the least trustworthy ones.</p>
+<p>Report the classified fraction with the database and the threshold beside it. A number like &quot;62% classified&quot; means nothing without both.</p>
+</details>
+<p>Krona plots of each profile are in <code>$T/krona/</code>: open one through OnDemand to browse a sample from domain down to species.</p>
+<h3 id="3-3-what-bracken-adds">3.3 What Bracken Adds</h3>
+<p>Bracken&#x27;s combined table has, for each genus, a <code>_num</code> (reads) and a <code>_frac</code> (fraction) column per sample. List s01&#x27;s ten most abundant genera:</p>
+<pre class="lab-code"><code class=" language-bash">awk -F&#x27;\t&#x27; -v s=s01 &#x27;NR==1 {for (i=1; i&lt;=NF; i++) if (index($i, s &quot;_&quot;) == 1 &amp;&amp; $i ~ /_frac$/) c=i; next}
+  {printf &quot;%6.2f%%  %s\n&quot;, 100*$c, $1}&#x27; $T/bracken/bracken_genus_combined_reports.txt \
+  | sort -rn | sed -n &#x27;1,10p&#x27;</code></pre>
+<p><strong>Question 4.</strong> Kraken2 assigns each read to the lowest taxon all its matching genomes share, so a read that fits two genera equally well stops at their family. Why does that make Bracken&#x27;s genus abundances more useful than counting the reads Kraken2 assigned to each genus?</p>
+<details><summary>Answer</summary>
+<p>In a Kraken2 report, genera with close relatives in the database lose many of their reads to higher ranks, while genera without relatives keep theirs, so raw genus counts are biased against crowded parts of the tree. Bracken uses the database&#x27;s own record of how reads from each genome tend to be classified, built for one read length, to hand the reads stuck at higher ranks back to the genera they most likely came from.</p>
+<p>The result is an estimate, not an observation: Bracken cannot recover genera missing from the database, and by default it drops genera with fewer than 10 reads. That is also why <code>-r</code> must suit the reads.</p>
+</details>
+<p><strong>Checkpoint 3.</strong> Everyone has compared the two confidence settings for s01 and listed its main genera.</p>
+<hr>
+<h2 id="part-4-the-whole-cohort">Part 4: The Whole Cohort</h2>
+<p>The same taxprofiler settings were run on all 55 samples. Record the numbers for every sample before any comparison: the read pairs left after QC and host removal, and the share Kraken2 classified at confidence 0.1.</p>
+<pre class="lab-code"><code class=" language-bash">C=$D/cohort/taxprofiler
+printf &quot;%-6s %-8s %-9s %10s %11s\n&quot; sample group site pairs classified
+for f in $C/kraken2/conf01/*report.txt; do
+  s=$(basename $f); s=${s%%_*}
+  awk -F&#x27;\t&#x27; -v s=$s -v m=$D/metadata.tsv &#x27;
+    BEGIN {while ((getline l &lt; m) &gt; 0) {split(l, a, &quot;\t&quot;); g[a[1]] = a[2]; b[a[1]] = a[3]}}
+    $4==&quot;U&quot; {u=$2} $4==&quot;R&quot; {r=$2}
+    END {printf &quot;%-6s %-8s %-9s %10d %10.1f%%\n&quot;, s, g[s], b[s], u+r, 100*r/(u+r)}&#x27; $f
+done | sort -k4,4n</code></pre>
+<p>The table is sorted by read pairs, fewest first.</p>
+<p><strong>Question 5.</strong> Which samples stand out, and what could explain them? What would you do before using them in a comparison between groups?</p>
+<details><summary>Answer</summary>
+<p>At the top of the table sit samples with far fewer read pairs than the rest. One, s50, has only about 9,000 read pairs, against a median of about 3 million: a library that largely failed. Its profile rests on so few reads that its rare taxa are noise, and its classified share can also be off.</p>
+<p>Also look for a sample whose classified share is far below the others. Possible causes: reads from organisms the database does not hold, contamination, or a library problem.</p>
+<p>Investigate before including them, and say in your methods what you did: exclude a failed library, or keep it and flag it. Neither sample looks wrong in its own report; only the table across samples shows them. That is the Week 2 habit, and if such a sample sat in one group only, it could create a difference between groups on its own.</p>
+</details>
+<p><strong>Checkpoint 4.</strong> Everyone has the per-sample table for the cohort, with its outliers identified.</p>
+<hr>
+<h2 id="takeaways">Takeaways</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Task</th>
+<th>How</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Profile reads</td>
+<td>nf-core/taxprofiler: a samplesheet, plus a database sheet whose <code>db_params</code> hold each tool&#x27;s settings</td>
+</tr>
+<tr>
+<td>Compare settings in one run</td>
+<td>list the same database under different <code>db_name</code>s, for example two Kraken2 confidence values</td>
+</tr>
+<tr>
+<td>Re-estimate abundance</td>
+<td>a Bracken row: <code>--confidence 0.1;-r &lt;read length&gt; -l G</code></td>
+</tr>
+<tr>
+<td>Remove human reads</td>
+<td><code>perform_shortread_hostremoval</code> with the human genome and its Bowtie2 index</td>
+</tr>
+<tr>
+<td>Read a Kraken2 report</td>
+<td>rank code in column 4: <code>U</code>, <code>R</code>, <code>S</code>; clade reads in column 2</td>
+</tr>
+<tr>
+<td>Check that a run succeeded</td>
+<td><code>nextflow log</code> in its working directory</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Three things to carry forward:</strong></p>
+<ol>
+<li>A profile is a statement about a database and its settings. Report both, with the classified fraction.</li>
+<li>Look across samples before trusting any one of them: a failed library is obvious in a table and invisible in its own report.</li>
+<li>A profile gives each taxon&#x27;s share of the sample, not its amount: as in Lab 10A, a share can rise because everything else fell.</li>
+</ol>
+          <nav class="lab-pager" aria-label="Lab sequence">
+            <a class="pager-prev" href="Lab_Week10_Session1_16S_Amplicon.html"><span>Previous lab: Week 10, Session 1</span>From Amplicon Reads to an ASV Table</a>
+            <span class="pager-next"></span>
+          </nav>
+        </article>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Applied Bioinformatics, Department of Biology, Tufts University.
+          Course policies, grading, and due dates are set by the official syllabus.
+        </p>
+        <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">Course repository on GitHub</a>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        var toc = document.querySelector(".toc-details");
+        if (toc && window.matchMedia("(max-width: 860px)").matches) toc.removeAttribute("open");
+      })();
+    </script>
+  </body>
+</html>

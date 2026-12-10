@@ -36,7 +36,7 @@
           <details class="toc-details" open>
             <summary>On this page</summary>
             <nav>
-            <a class="toc-level-2" href="#the-study-behind-homeworks-2-and-3">The Study Behind Homeworks 2 and 3</a>
+            <a class="toc-level-2" href="#the-study-behind-homeworks-2-4">The Study Behind Homeworks 2–4</a>
             <a class="toc-level-2" href="#week-1">Week 1</a>
             <a class="toc-level-3" href="#week-1-session-1">Week 1, Session 1</a>
             <a class="toc-level-3" href="#week-1-session-2">Week 1, Session 2</a>
@@ -62,9 +62,9 @@
           </header>
           <p>These readings support the current labs and homework for Weeks 1–4 and 10. Start with the named excerpts under <strong>Before class</strong>, aiming for about 20–30 minutes per session. Use <strong>For homework</strong> as a reference while working on an assignment. <strong>Optional background</strong> provides more detail when you want to explore a topic.</p>
 <p>For research papers, read the specified sections and figures first. You do not need to understand every algorithm or run a second workflow from a tutorial. Use the commands and cluster settings in the course labs for your analysis.</p>
-<h2 id="the-study-behind-homeworks-2-and-3">The Study Behind Homeworks 2 and 3</h2>
+<h2 id="the-study-behind-homeworks-2-4">The Study Behind Homeworks 2–4</h2>
 <p>Jia et al. (2023), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10085805/">A high-quality reference genome for the fission yeast Schizosaccharomyces osmophilus</a>.</p>
-<p>Read the abstract and the sequencing, genome assembly, and gene annotation methods. This is the study behind the data you download and clean in Homework 2, then assemble and annotate in Homework 3. Use the published genome as biological context for your results. The classroom analysis uses a different workflow, so identical results are not expected.</p>
+<p>Read the abstract and the sequencing, genome assembly, and gene annotation methods. This is the study behind the data you download and clean in Homework 2, assemble and annotate in Homework 3, then check and call variants on in Homework 4. Use the published genome as biological context for your results. The classroom analysis uses a different workflow, so identical results are not expected.</p>
 <h2 id="week-1">Week 1</h2>
 <h3 id="week-1-session-1">Week 1, Session 1</h3>
 <p><strong>Command line, text processing, and Git</strong></p>
@@ -101,7 +101,7 @@
 <p><strong>Genome assembly and evaluation</strong></p>
 <ul>
 <li><strong>Before class:</strong> Li and Durbin (2024), <a href="https://www.genome.gov/sites/default/files/media/files/2024-10/Genome-assembly-in-the-telomere-to-telomere-era.pdf">Genome assembly in the telomere-to-telomere era</a>. Read the introduction, sequencing-data overview, and assembly-evaluation section. Focus on coverage, repeats, and the distinction between contiguity, completeness, and correctness.</li>
-<li><strong>For homework:</strong> Rhie et al. (2020), <a href="https://link.springer.com/article/10.1186/s13059-020-02134-9">Merqury: reference-free quality, completeness, and phasing assessment for genome assemblies</a>. Start with the abstract, Figure 1, and the explanations of QV and k-mer completeness. These support Homework 3&#x27;s accuracy assessment.</li>
+<li><strong>Optional background:</strong> Rhie et al. (2020), <a href="https://link.springer.com/article/10.1186/s13059-020-02134-9">Merqury: reference-free quality, completeness, and phasing assessment for genome assemblies</a>. Start with the abstract, Figure 1, and the explanations of QV and k-mer completeness. Merqury estimates base accuracy, which the compleasm and QUAST checks in the lab and Homework 3 do not measure.</li>
 </ul>
 <p>Be ready to explain why a large N50 is useful but cannot establish base accuracy, and why an accuracy estimate depends on the evidence used to calculate it.</p>
 <h3 id="week-3-session-2">Week 3, Session 2</h3>
@@ -110,7 +110,7 @@
 <li><strong>Before class:</strong> Gabriel et al. (2024), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11216308/">BRAKER3: Fully automated genome annotation using RNA-seq and protein evidence with GeneMark-ETP, AUGUSTUS, and TSEBRA</a>. Read the abstract, Figure 1, and its workflow explanation. Identify the inputs and what RNA and protein evidence contribute.</li>
 <li><strong>For homework:</strong> Use the <a href="https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md">GFF3 specification</a> as a lookup reference for feature types and the <code>ID</code> and <code>Parent</code> attributes. Focus on how genes, transcripts, exons, and CDS features are related.</li>
 </ul>
-<p>Connect the readings to Homework 3&#x27;s feature counts, intron-containing transcripts, and RNA-seq support. An annotation feature count and the number of genes expressed in one sampled condition are different quantities.</p>
+<p>Connect the readings to Homework 3&#x27;s spliced RNA-seq reads, and to Homework 4&#x27;s feature counts, intron-containing transcripts, and RNA-seq support. An annotation feature count and the number of genes expressed in one sampled condition are different quantities.</p>
 <h2 id="week-4">Week 4</h2>
 <h3 id="week-4-session-1">Week 4, Session 1</h3>
 <p><strong>Alignment and alignment QC</strong></p>
@@ -123,8 +123,8 @@
 <p><strong>Variant calling and interpretation</strong></p>
 <ul>
 <li><strong>Before class:</strong> GATK&#x27;s <a href="https://gatk.broadinstitute.org/hc/en-us/articles/360035531692-VCF-Variant-Call-Format">VCF—Variant Call Format</a>. Focus on the header, REF/ALT, FILTER, INFO versus FORMAT, and genotype fields such as GT, AD, and DP.</li>
-<li><strong>For homework:</strong> Krusche et al. (2019), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6699627/">Best practices for benchmarking germline small-variant calls in human genomes</a>. Read the benchmarking recommendations and discussion of variant representations. Use the concepts to interpret normalization, caller agreement, and the limits of comparison without a truth set.</li>
-<li><strong>Optional background:</strong> Morales et al. (2022), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9007741/">A joint NCBI and EMBL-EBI transcript set for clinical genomics and research</a>. Read the introduction and MANE rationale for the human transcript-choice example in Homework 4.</li>
+<li><strong>For homework:</strong> Revisit the study behind Homeworks 2–4 (Jia et al. 2023, at the top of this page) and find how the authors compared their assembly with the Illumina reads. Homework 4 asks you to compare your variant count with theirs.</li>
+<li><strong>Optional background:</strong> Krusche et al. (2019), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6699627/">Best practices for benchmarking germline small-variant calls in human genomes</a>. Read the benchmarking recommendations and the discussion of variant representations: why comparing call sets needs a truth set and consistently represented variants.</li>
 </ul>
 <p>Keep the identity of the biological samples in mind. Differences between reads and an assembly can have biological as well as technical explanations. Caller agreement alone does not identify an assembly error.</p>
 <h2 id="week-10">Week 10</h2>
@@ -136,14 +136,14 @@
 <li><strong>Optional background:</strong> Gloor et al. (2017), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5695134/">Microbiome Datasets Are Compositional: And This Is Not Optional</a>. Read the introduction and Figure 1 for the lab&#x27;s final relative-abundance exercise. Reuse this reading in Session 2.</li>
 </ul>
 <h3 id="week-10-session-2">Week 10, Session 2</h3>
-<p><strong>Shotgun profiles, community statistics, and MAG quality</strong></p>
+<p><strong>Shotgun taxonomic profiles</strong></p>
 <ul>
 <li><strong>Before class:</strong> Read or revisit the introduction and Figure 1 of <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5695134/">Gloor et al. (2017)</a>. Focus on why a change in relative abundance does not establish the same change in absolute abundance.</li>
-<li><strong>For the lab:</strong> Read the dispersion discussion in the <a href="https://vegandevs.github.io/vegan/reference/adonis.html"> 0  documentation</a>, alongside the description of <a href="https://vegandevs.github.io/vegan/reference/betadisper.html"> 1 </a>. Connect the two outputs to differences between groups and variation within groups.</li>
-<li><strong>For MAG assessment:</strong> Bowers et al. (2017), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6436528/">Minimum information about a single amplified genome (MISAG) and a metagenome-assembled genome (MIMAG) of bacteria and archaea</a>. Read the quality categories and their requirements, including the RNA-gene requirements for high-quality drafts.</li>
-<li><strong>Optional background:</strong> Nearing et al. (2022), <a href="https://www.nature.com/articles/s41467-022-28034-z">Microbiome differential abundance methods produce different results across 38 datasets</a>. Read the abstract and discussion for the motivation behind comparing methods and reporting sensitivity to analysis choices.</li>
+<li><strong>For the lab:</strong> The nf-core page for <a href="https://nf-co.re/taxprofiler/2.0.1/">taxprofiler 2.0.1</a>. Read the pipeline&#x27;s introduction, then its output page for the folders the lab reads.</li>
+<li><strong>For homework:</strong> Thomas et al. (2019), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9533319/">Metagenomic analysis of colorectal cancer datasets identifies cross-cohort microbial diagnostic signatures and a link with choline degradation</a>. Homework 10 is a reading of this paper, and one of its seven cohorts is the one you profile in the lab. Read the sections the homework lists.</li>
+<li><strong>Optional background:</strong> Wood et al. (2019), <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6883579/">Improved metagenomic analysis with Kraken 2</a>. Read the introduction and the description of how Kraken 2 classifies a read from the minimizers it shares with reference genomes.</li>
 </ul>
-<p>Use these readings to explain the statistical assumptions and limitations of a result, including why completeness and contamination estimates alone do not establish every requirement for a high-quality MAG.</p>
+<p>Use these readings to explain the limits of a profile: it describes what one database and its settings can see, a change in a taxon&#x27;s share is not a change in its amount, and a signature found in one cohort may not hold in another.</p>
         </article>
       </div>
     </main>

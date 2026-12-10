@@ -82,9 +82,9 @@ sinfo -s</code></pre>
 <p>Request an interactive shell on a compute node:</p>
 <pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 \
   --mem=8G --time=01:30:00 --pty bash
-
-hostname
-echo &quot;Interactive job ID: $SLURM_JOB_ID&quot;</code></pre>
+hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<pre class="lab-code"><code class=" language-bash">echo &quot;Interactive job ID: $SLURM_JOB_ID&quot;</code></pre>
 <p>The request may wait in the queue. When it starts, the hostname should identify a compute node. <code>--ntasks=1</code> requests one task, <code>--cpus-per-task=2</code> gives it two CPUs, and <code>--mem=8G</code> requests 8 GB of memory for the allocation.</p>
 <p><strong>Stay in this shell for Parts 2 and 3.</strong> We will use it to check software and prepare and submit the batch script. The download will run in its own batch allocation with the resources requested in that script.</p>
 <p><strong>Checkpoint 1.</strong> You are on a compute node. There is no need to request another interactive session during class.</p>
@@ -216,7 +216,9 @@ head -n 5 results/samplesheet/samplesheet.csv</code></pre>
 <p>Do this after the download has completed. Request a fresh interactive session for these large-file checks:</p>
 <pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=6 \
   --mem=18G --time=01:30:00 --pty bash
-cd &quot;$MYWORK/week-01/session-02/fetch&quot;
+hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<pre class="lab-code"><code class=" language-bash">cd &quot;$MYWORK/week-01/session-02/fetch&quot;
 module load seqkit
 
 ls results/fastq/*.fastq.gz | wc -l
@@ -234,10 +236,11 @@ cat fastq_stats.tsv</code></pre>
 du -sh work results
 module load nextflow
 nextflow log</code></pre>
-<p>Find your successful run, marked <code>OK</code>, and copy its <strong>run name</strong> from the <code>RUN NAME</code> column. This is a Nextflow name, not your SLURM job ID. Replace <code>RUN_NAME</code> below with that name. Preview the cleanup first:</p>
-<pre class="lab-code"><code class=" language-bash">nextflow clean RUN_NAME -n -keep-logs</code></pre>
-<p><code>-n</code> lists what would be removed without deleting anything. Check that the listed files belong to the completed run&#x27;s <code>work/</code> directories. Then remove those temporary files:</p>
-<pre class="lab-code"><code class=" language-bash">nextflow clean RUN_NAME -f -keep-logs
+<p><code>nextflow log</code> lists every run started in this folder, with its <strong>run name</strong> and its status. Your successful run is marked <code>OK</code>. If you resubmitted after a failure, the earlier run is listed too, marked <code>ERR</code>. Run names are Nextflow names, not SLURM job IDs.</p>
+<p>Preview the cleanup first:</p>
+<pre class="lab-code"><code class=" language-bash">nextflow clean -n -keep-logs $(nextflow log -quiet)</code></pre>
+<p><code>nextflow log -quiet</code> prints just the run names, and <code>$( )</code> passes all of them to <code>nextflow clean</code>. Name every run, not only the successful one: a run resubmitted with <code>-resume</code> reuses the finished steps of the earlier run, so the two runs share those steps&#x27; folders, and Nextflow removes a shared folder only when every run that uses it is named. <code>-n</code> lists what would be removed without deleting anything. Check that the listed folders are inside <code>work/</code>. Then remove those temporary files:</p>
+<pre class="lab-code"><code class=" language-bash">nextflow clean -f -keep-logs $(nextflow log -quiet)
 du -sh work results</code></pre>
 <p><code>-f</code> performs the cleanup; <code>-keep-logs</code> retains task logs and execution records. The pipeline used in this lab copies its published outputs into <code>results/</code>, so keep that directory, including the FASTQ files, samplesheet, metadata, and reports. Also keep <code>ids.csv</code>, <code>fetch_job.sh</code>, <code>fastq_stats.tsv</code>, and your SLURM logs. Small log files may remain in <code>work/</code> after cleanup.</p>
 <p>Once temporary outputs are removed, <code>-resume</code> cannot reuse them: those steps would need to run again. Keep the work files if the download failed or its results are not yet verified.</p>
