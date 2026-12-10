@@ -11,15 +11,15 @@ For research papers, read the specified sections and figures first. You do not n
 to understand every algorithm or run a second workflow from a tutorial. Use the
 commands and cluster settings in the course labs for your analysis.
 
-## The Study Behind Homeworks 2 and 3
+## The Study Behind Homeworks 2–4
 
 Jia et al. (2023), [A high-quality reference genome for the fission yeast Schizosaccharomyces osmophilus](https://pmc.ncbi.nlm.nih.gov/articles/PMC10085805/).
 
 Read the abstract and the sequencing, genome assembly, and gene annotation methods.
-This is the study behind the data you download and clean in Homework 2, then assemble
-and annotate in Homework 3. Use the published genome as biological context for your
-results. The classroom analysis uses a different workflow, so identical results are
-not expected.
+This is the study behind the data you download and clean in Homework 2, assemble
+and annotate in Homework 3, then check and call variants on in Homework 4. Use the
+published genome as biological context for your results. The classroom analysis uses
+a different workflow, so identical results are not expected.
 
 ## Week 1
 
@@ -70,7 +70,7 @@ QC flags does not by itself establish a better result.
 **Genome assembly and evaluation**
 
 - **Before class:** Li and Durbin (2024), [Genome assembly in the telomere-to-telomere era](https://www.genome.gov/sites/default/files/media/files/2024-10/Genome-assembly-in-the-telomere-to-telomere-era.pdf). Read the introduction, sequencing-data overview, and assembly-evaluation section. Focus on coverage, repeats, and the distinction between contiguity, completeness, and correctness.
-- **For homework:** Rhie et al. (2020), [Merqury: reference-free quality, completeness, and phasing assessment for genome assemblies](https://link.springer.com/article/10.1186/s13059-020-02134-9). Start with the abstract, Figure 1, and the explanations of QV and k-mer completeness. These support Homework 3's accuracy assessment.
+- **Optional background:** Rhie et al. (2020), [Merqury: reference-free quality, completeness, and phasing assessment for genome assemblies](https://link.springer.com/article/10.1186/s13059-020-02134-9). Start with the abstract, Figure 1, and the explanations of QV and k-mer completeness. Merqury estimates base accuracy, which the compleasm and QUAST checks in the lab and Homework 3 do not measure.
 
 Be ready to explain why a large N50 is useful but cannot establish base accuracy,
 and why an accuracy estimate depends on the evidence used to calculate it.
@@ -82,9 +82,10 @@ and why an accuracy estimate depends on the evidence used to calculate it.
 - **Before class:** Gabriel et al. (2024), [BRAKER3: Fully automated genome annotation using RNA-seq and protein evidence with GeneMark-ETP, AUGUSTUS, and TSEBRA](https://pmc.ncbi.nlm.nih.gov/articles/PMC11216308/). Read the abstract, Figure 1, and its workflow explanation. Identify the inputs and what RNA and protein evidence contribute.
 - **For homework:** Use the [GFF3 specification](https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md) as a lookup reference for feature types and the `ID` and `Parent` attributes. Focus on how genes, transcripts, exons, and CDS features are related.
 
-Connect the readings to Homework 3's feature counts, intron-containing transcripts,
-and RNA-seq support. An annotation feature count and the number of genes expressed
-in one sampled condition are different quantities.
+Connect the readings to Homework 3's spliced RNA-seq reads, and to Homework 4's
+feature counts, intron-containing transcripts, and RNA-seq support. An annotation
+feature count and the number of genes expressed in one sampled condition are
+different quantities.
 
 ## Week 4
 
@@ -103,8 +104,8 @@ ambiguously placed reads, clipping, and supplementary alignments.
 **Variant calling and interpretation**
 
 - **Before class:** GATK's [VCF—Variant Call Format](https://gatk.broadinstitute.org/hc/en-us/articles/360035531692-VCF-Variant-Call-Format). Focus on the header, REF/ALT, FILTER, INFO versus FORMAT, and genotype fields such as GT, AD, and DP.
-- **For homework:** Krusche et al. (2019), [Best practices for benchmarking germline small-variant calls in human genomes](https://pmc.ncbi.nlm.nih.gov/articles/PMC6699627/). Read the benchmarking recommendations and discussion of variant representations. Use the concepts to interpret normalization, caller agreement, and the limits of comparison without a truth set.
-- **Optional background:** Morales et al. (2022), [A joint NCBI and EMBL-EBI transcript set for clinical genomics and research](https://pmc.ncbi.nlm.nih.gov/articles/PMC9007741/). Read the introduction and MANE rationale for the human transcript-choice example in Homework 4.
+- **For homework:** Revisit the study behind Homeworks 2–4 (Jia et al. 2023, at the top of this page) and find how the authors compared their assembly with the Illumina reads. Homework 4 asks you to compare your variant count with theirs.
+- **Optional background:** Krusche et al. (2019), [Best practices for benchmarking germline small-variant calls in human genomes](https://pmc.ncbi.nlm.nih.gov/articles/PMC6699627/). Read the benchmarking recommendations and the discussion of variant representations: why comparing call sets needs a truth set and consistently represented variants.
 
 Keep the identity of the biological samples in mind. Differences between reads and
 an assembly can have biological as well as technical explanations. Caller agreement
@@ -122,13 +123,13 @@ alone does not identify an assembly error.
 
 ### Week 10, Session 2
 
-**Shotgun profiles, community statistics, and MAG quality**
+**Shotgun taxonomic profiles**
 
 - **Before class:** Read or revisit the introduction and Figure 1 of [Gloor et al. (2017)](https://pmc.ncbi.nlm.nih.gov/articles/PMC5695134/). Focus on why a change in relative abundance does not establish the same change in absolute abundance.
-- **For the lab:** Read the dispersion discussion in the [`adonis2` documentation](https://vegandevs.github.io/vegan/reference/adonis.html), alongside the description of [`betadisper`](https://vegandevs.github.io/vegan/reference/betadisper.html). Connect the two outputs to differences between groups and variation within groups.
-- **For MAG assessment:** Bowers et al. (2017), [Minimum information about a single amplified genome (MISAG) and a metagenome-assembled genome (MIMAG) of bacteria and archaea](https://pmc.ncbi.nlm.nih.gov/articles/PMC6436528/). Read the quality categories and their requirements, including the RNA-gene requirements for high-quality drafts.
-- **Optional background:** Nearing et al. (2022), [Microbiome differential abundance methods produce different results across 38 datasets](https://www.nature.com/articles/s41467-022-28034-z). Read the abstract and discussion for the motivation behind comparing methods and reporting sensitivity to analysis choices.
+- **For the lab:** The nf-core page for [taxprofiler 2.0.1](https://nf-co.re/taxprofiler/2.0.1/). Read the pipeline's introduction, then its output page for the folders the lab reads.
+- **For homework:** Thomas et al. (2019), [Metagenomic analysis of colorectal cancer datasets identifies cross-cohort microbial diagnostic signatures and a link with choline degradation](https://pmc.ncbi.nlm.nih.gov/articles/PMC9533319/). Homework 10 is a reading of this paper, and one of its seven cohorts is the one you profile in the lab. Read the sections the homework lists.
+- **Optional background:** Wood et al. (2019), [Improved metagenomic analysis with Kraken 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC6883579/). Read the introduction and the description of how Kraken 2 classifies a read from the minimizers it shares with reference genomes.
 
-Use these readings to explain the statistical assumptions and limitations of a
-result, including why completeness and contamination estimates alone do not establish
-every requirement for a high-quality MAG.
+Use these readings to explain the limits of a profile: it describes what one
+database and its settings can see, a change in a taxon's share is not a change in
+its amount, and a signature found in one cohort may not hold in another.

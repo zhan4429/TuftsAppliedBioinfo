@@ -105,7 +105,7 @@ The syllabus organizes the course around applied workflows and reproducible comp
 | Week | Topics |
 | --- | --- |
 | Week 0 | Optional self-paced preparation in shell navigation and basic Python or R syntax. |
-| Week 1 | Linux command line, text processing, Git/GitHub basics, HPC job submission with SLURM, conda/mamba environments, containers, public databases, and dataset inspection. |
+| Week 1 | Linux command line, text processing, Git/GitHub basics, HPC job submission with SLURM, environment modules, containers, public databases, and dataset inspection. |
 | Week 2 | Sequencing technologies, experimental design, replication, confounding, batch effects, FASTQ format, FastQC, fastp, MultiQC, and QC interpretation. |
 | Week 3 | Genome assembly and annotation, assembly QC, contamination screening, GFF3/GTF structure, functional annotation, annotation version issues, and IGV inspection. |
 | Week 4 | Read alignment, SAM/BAM processing, alignment QC, variant calling with GATK HaplotypeCaller and DeepVariant, filtering, benchmarking, annotation, and VCF interpretation. |
@@ -138,7 +138,7 @@ The course emphasizes critical evaluation. A pipeline result is not automaticall
 
 **HPC:** Many analyses will run on a high-performance computing system. Use the login node for light work only, submit compute jobs through the scheduler when needed, and follow course-specific guidance for accounts, partitions, modules, storage, and job scripts.
 
-**conda and mamba:** Use environment files when provided. Prefer reproducible environment creation over ad hoc installation. If you add packages for an assignment or project, record the change.
+**Environment modules:** All course software is installed on the cluster as environment modules, and the course does not use conda environments. Load tools with `module load`, record the versions you used with `module list`, and ask before installing your own copy of a tool.
 
 **Containers:** Containers such as Docker images and Apptainer/Singularity images help make workflows portable. Record image names, tags, and any bind mounts or runtime options needed to rerun an analysis.
 

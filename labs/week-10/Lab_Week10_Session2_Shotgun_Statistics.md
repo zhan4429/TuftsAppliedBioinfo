@@ -278,7 +278,7 @@ The table is sorted by read pairs, fewest first.
 **Question 5.** Which samples stand out, and what could explain them? What would you do before using them in a comparison between groups?
 
 ::: Answer
-At the top of the table sit samples with far fewer read pairs than the rest. One, s50, was deposited with only about 17,000 reads, against a median of about 6 million: a library that largely failed. Its profile rests on so few reads that its rare taxa are noise, and its classified share can also be off.
+At the top of the table sit samples with far fewer read pairs than the rest. One, s50, has only about 9,000 read pairs, against a median of about 3 million: a library that largely failed. Its profile rests on so few reads that its rare taxa are noise, and its classified share can also be off.
 
 Also look for a sample whose classified share is far below the others. Possible causes: reads from organisms the database does not hold, contamination, or a library problem.
 
