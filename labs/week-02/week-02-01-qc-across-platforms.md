@@ -22,11 +22,14 @@ platform effect.
 
 ## Before You Start
 
-Get a compute node. This lab runs real tools and does not belong on a login node.
+Start VS Code on a compute node, as in Week 1. In [OnDemand](https://ondemand-prod.pax.tufts.edu/),
+open **Interactive Apps** > **VS Code**, request partition `batch`, **4 cores, 16 GB
+memory, 3 hours**, and click **Launch**. When the session is running, click **Connect to
+VS Code** and open a terminal from the menu (**☰** > **Terminal** > **New Terminal**).
+This lab runs real tools, which do not belong on a login node: run every command in that
+terminal.
 
 ```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=4 \
-  --mem=16G --time=03:00:00 --pty bash
 hostname
 ```
 

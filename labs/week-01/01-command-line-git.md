@@ -23,21 +23,24 @@ Week 3 reuses the Illumina RNA-seq downloaded in Week 1; no second RNA download 
 
 ## Before You Start
 
-You need a terminal on the Tufts HPC cluster, Pax.
-
-Option A: OnDemand
+You need a terminal on the Tufts HPC cluster, Pax. In the labs you get one from **VS Code**, started through OnDemand, the cluster's web portal. OnDemand runs VS Code as a job on a compute node, so the terminal inside VS Code is already on a compute node, with the cores and memory you request.
 
 1. Go to <https://ondemand-prod.pax.tufts.edu/>.
 2. Log in with your Tufts UTLN and password, then complete 2FA.
-3. Open **Clusters > Tufts HPC Shell Access**.
+3. Open **Interactive Apps** > **VS Code**.
+4. Request partition `batch`, **2 cores, 8 GB memory, 2 hours**. Leave the other fields at their defaults and click **Launch**.
+5. Your session appears as a card under **My Interactive Sessions**. It says **Queued** until the cluster has room for it, then **Running**. Click **Connect to VS Code**; VS Code opens in a new browser tab.
+6. Open a terminal from the menu button (**☰**, top left): **Terminal** > **New Terminal**. The terminal opens at the bottom of the window.
 
-Option B: SSH
+Tufts Research Technology's [VS Code guide](https://rtguides.it.tufts.edu/hpc/application/40-vscode.html) shows these screens. Run every command in this lab in the VS Code terminal. First, check where it runs:
 
 ```bash
-ssh your_utln@login-prod.pax.tufts.edu
+hostname
 ```
 
-You should land in your home directory, with a path like `/cluster/home/your_utln`, on a login node with a name like `login-p01`.
+The name should be a compute node's. Login nodes, which everyone shares when they connect to Pax, have names like `login-p01`; Lab 2 explains the difference.
+
+When you finish the lab, end the session: in OnDemand, open **My Interactive Sessions** and click **Delete** on its card. Closing the VS Code tab does not end it.
 
 ## Shared Setup
 
@@ -58,13 +61,14 @@ Expected file:
 anno.gff3
 ```
 
-Do not run real software on the login node. The commands in this lab are tiny and safe; Lab 2 introduces how to request a compute node.
+These variables last only in this terminal. If you open a new terminal or start a new VS Code session, run the `export` lines again.
 
 ## Part 1: Where Am I?
 
 ### 1.1 Orient Yourself
 
 ```bash
+cd                    # go to your home directory
 pwd
 whoami
 hostname

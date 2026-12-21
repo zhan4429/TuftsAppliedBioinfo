@@ -2,14 +2,14 @@
 
 Planning guidance, checked against ENA and fetchngs 1.13.0 on 2026-11-03.
 
-**30–40 minute class.** Students request one interactive allocation (two CPUs, 8 GB),
-load modules, prepare the four-run input and batch script, and submit
+**30–40 minute class.** Students start one VS Code session from OnDemand (two cores,
+8 GB), load modules in its terminal, prepare the four-run input and batch script, and submit
 one fetchngs batch job from that compute node. The counting-job exercise has been
-removed. There is no second interactive allocation or student smoke-test download
+removed. There is no second VS Code session or student smoke-test download
 during class. Budget 5–10 minutes for connection/allocation, 5 for modules, and 20–25
 for job preparation and submission; queue waits may extend this. The batch job runs in
-its own allocation. Students record its job ID manually with `squeue --me`, then exit
-the interactive shell. Completion checks and FASTQ verification are after-class work.
+its own allocation. Students record its job ID manually with `squeue --me`, then delete
+the VS Code session in OnDemand. Completion checks and FASTQ verification are after-class work.
 
 **Library types matter.** SRR27956204 is RNA-seq from S288C under no stress;
 SRR27956203 is RNA-seq under ethanol stress. Neither is a genomic Illumina control.
@@ -63,9 +63,9 @@ on Pax before class. The instructor should run the fetchngs test before teaching
 using a separate test directory, `-profile test,singularity`, and
 `--download_method sratools`. The test profile has its own resource settings; request
 six CPUs and 24 GB to test within the same allocation size as the real job. The students'
-two-CPU, 8 GB interactive allocation is only for checking software and submitting the
+two-core, 8 GB VS Code session is only for checking software and submitting the
 batch job. It is too small for the pipeline's default conversion step. Students should
-not run the pipeline directly in that interactive shell.
+not run the pipeline directly in that session's terminal.
 The real job requests one task, six CPUs, 24 GB, and 24 hours, as specified for this
 course. It uses the Singularity profile. Upstream fetchngs 1.13.0 advertises six CPUs
 and 36 GB for the `process_medium` label used by `SRATOOLS_FASTERQDUMP`; the course's
@@ -90,7 +90,7 @@ validation, grouped diagnostic redirection, shell arrays, and `shopt` in this la
 SeqKit is available as a module on Pax; no Conda installation or activation is needed.
 
 **Verification and retention.** Students run gzip testing and SeqKit statistics
-as separate steps in an interactive compute session after the download finishes.
+as separate steps in a six-core VS Code session after the download finishes.
 This lets them inspect the file count, errors, and statistics directly. Load SeqKit
 with `module load seqkit`. Review mate counts and base totals;
 archive `read_count` conventions and SRA-generated filenames need not match a

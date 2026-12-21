@@ -36,7 +36,7 @@ Nextflow and Snakemake both run HPC workflows with containers or modules. Nextfl
 
 ## Prepare your workspace
 
-Everything runs on compute nodes through `sbatch`. The login node is only for editing files and submitting jobs.
+Work in a terminal on a compute node. As in the course labs, start VS Code from Open OnDemand: in [OnDemand](https://ondemand-prod.pax.tufts.edu/), open **Interactive Apps** > **VS Code**, request partition `batch`, **2 cores, 8 GB memory, 2 hours**, click **Launch**, then **Connect to VS Code**, and open a terminal from the menu (**☰** > **Terminal** > **New Terminal**). Run every command in this guide in that terminal. The pipelines themselves run as batch jobs submitted with `sbatch`, so they keep going after your VS Code session ends.
 
 Choose a working directory:
 
@@ -62,7 +62,7 @@ The nf-core pipelines used in this course need **Nextflow 25.10.4 or later**. If
 
 ### Download the example data
 
-`setup.sh` downloads eleven small FASTQ files from the nf-core test datasets, at a fixed revision so everyone gets identical files, and checks each one. A small download like this is fine on the login node.
+`setup.sh` downloads eleven small FASTQ files from the nf-core test datasets, at a fixed revision so everyone gets identical files, and checks each one. A small download like this can run directly in the terminal.
 
 ```bash
 cat > setup.sh <<'EOF'
@@ -499,10 +499,9 @@ Start with the launcher's log in `logs/` and with `.nextflow.log`. The error nam
 | The manager job hits its time limit      | Raise `--time` in the launcher and resubmit with `-resume`                                                   |
 | A tool cannot open an input that exists  | Rare with modules; add `process.stageInMode = 'copy'` to `nextflow.config` and resume                        |
 
-To debug a tool by hand, start an interactive job and run the task's own script from its directory:
+To debug a tool by hand, run the task's own script from its directory in your VS Code terminal, which is already on a compute node. The session needs at least the memory the task asked for; if it has less, start a larger one first:
 
 ```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8G --time=01:00:00 --pty bash
 cd work/local/ab/cdef12...        # the workdir from the error or from nextflow log
 bash .command.run
 ```

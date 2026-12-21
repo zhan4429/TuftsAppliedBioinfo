@@ -8,13 +8,13 @@ Applied Bioinformatics - Tufts University Department of Biology
 
 ## Before You Start
 
+Start VS Code on a compute node, as in Week 1. In [OnDemand](https://ondemand-prod.pax.tufts.edu/), open **Interactive Apps** > **VS Code**, request partition `batch`, **2 cores, 8 GB memory, 3 hours**, and click **Launch**. When the session is running, click **Connect to VS Code** and open a terminal from the menu (**☰** > **Terminal** > **New Terminal**). Run every command in this lab in that terminal.
+
 ```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 \
-  --mem=8G --time=03:00:00 --pty bash
 hostname
 ```
 
-When `hostname` shows a compute node, not a login node, continue in that shell:
+When `hostname` shows a compute node, not a login node, continue in that terminal:
 
 ```bash
 export COURSE=/cluster/tufts/c27sp1bio0196
@@ -36,7 +36,7 @@ The data are 55 stool metagenomes, 27 from people with colorectal cancer and 28 
 - `metadata.tsv`: each sample's group (`CRC` or `control`) and recruitment site
 - `cohort/`: the results of the same pipeline run on all 55 samples, for Part 4
 
-You will launch the pipeline from an Open OnDemand app. The app turns the pipeline's parameters into a form and submits the run as a job for you. Use the shell only to write the input files and, after class, to read the results.
+You will launch the pipeline from an Open OnDemand app. The app turns the pipeline's parameters into a form and submits the run as a job for you. Use the terminal only to write the input files and, after class, to read the results.
 
 ---
 
@@ -166,7 +166,7 @@ Once the session is running, its card shows **Open Pipeline Monitor**, for live 
 
 ## After Class: Check The Run
 
-Get a compute node and set your paths again, as in **Before You Start**. A session card saying **Completed** does not prove the pipeline succeeded; Nextflow's own record does:
+Start a VS Code session and set your paths again, as in **Before You Start**. A session card saying **Completed** does not prove the pipeline succeeded; Nextflow's own record does:
 
 ```bash
 module load nextflow

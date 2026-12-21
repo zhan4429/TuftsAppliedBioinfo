@@ -68,12 +68,7 @@ git push</code></pre>
 <p>Work through the parts in order. Each part includes a check so you can tell whether the setup worked before moving on.</p>
 <h2 id="before-you-start">Before You Start</h2>
 <p>You need a GitHub account. If you do not have one, create it at <a href="https://github.com">https://github.com</a>. You may use whichever email you prefer; it does not have to be your Tufts address.</p>
-<p>Open a terminal on Pax:</p>
-<ul>
-<li>OnDemand: <a href="https://ondemand-prod.pax.tufts.edu/">https://ondemand-prod.pax.tufts.edu/</a> &gt; <strong>Clusters &gt; Tufts HPC Shell Access</strong></li>
-<li>SSH: <code>ssh your_utln@login-prod.pax.tufts.edu</code></li>
-</ul>
-<p>Everything in this guide is light and safe to run on a login node.</p>
+<p>Open a terminal on Pax the same way as in the labs. If you are in a lab, use its VS Code terminal. Otherwise, in <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code> with <strong>2 cores, 8 GB memory, 2 hours</strong>, and click <strong>Launch</strong>. When the session is running, click <strong>Connect to VS Code</strong> and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). Everything in this guide is light, so a small session like this is plenty.</p>
 <h3 id="one-exception-to-the-mywork-rule">One exception to the <code>$MYWORK</code> rule</h3>
 <p>In the labs, course files, data, and results should stay under your course work space, such as <code>$COURSE/$USER</code>, rather than in your home directory. Git configuration and SSH keys are the exception. They live in your home directory because that is where Git and SSH look for them by design:</p>
 <pre class="lab-code"><code class=" language-text">$HOME/.gitconfig        your name, email, and Git preferences
@@ -179,7 +174,7 @@ chmod 600 ~/.ssh/config</code></pre>
 <li>Initialize with README, <code>.gitignore</code>, or license: leave these unchecked if you already have files on Pax</li>
 </ul>
 <p>Then connect your Pax directory to that GitHub repository. Replace <code>YOURUSERNAME</code> and <code>appbio-hw</code> as needed:</p>
-<pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/bio_appbio
+<pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=$COURSE/$USER
 
 cd &quot;$MYWORK/appbio-hw&quot;

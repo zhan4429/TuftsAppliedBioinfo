@@ -10,13 +10,13 @@ Applied Bioinformatics - Tufts University Department of Biology
 
 ## Before You Start
 
+Start VS Code on a compute node, as in Week 1. In [OnDemand](https://ondemand-prod.pax.tufts.edu/), open **Interactive Apps** > **VS Code**, request partition `batch`, **8 cores, 32 GB memory, 3 hours**, and click **Launch**. When the session is running, click **Connect to VS Code** and open a terminal from the menu (**☰** > **Terminal** > **New Terminal**). Run every command in this lab in that terminal.
+
 ```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
-  --mem=32G --time=03:00:00 --pty bash
 hostname
 ```
 
-When `hostname` shows a compute node, not a login node, continue in that shell:
+When `hostname` shows a compute node, not a login node, continue in that terminal:
 
 ```bash
 export COURSE=/cluster/tufts/c27sp1bio0196
@@ -302,7 +302,7 @@ Intron-rich plant and animal genomes add further complexity, but that architectu
 
 ## After Class
 
-Everything from here on is done after class. Work on a compute node. If this is a new login, repeat the setup in Before You Start, including `module load samtools`.
+Everything from here on is done after class, in a VS Code session. If your class session has ended, start a new one as in Before You Start and repeat the setup from that section, including `module load samtools`.
 
 Part 2 needs only the RNA-seq alignment, which the job finishes first: you can start it as soon as `rna.sorted.bam.bai` exists, even while BRAKER3 is still running. Part 3 needs the whole job to have finished. Check the job's state with `sacct`, replacing the example ID with your `annotate.sh` job ID:
 

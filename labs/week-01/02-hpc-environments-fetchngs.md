@@ -9,12 +9,21 @@ download to finish during class.
 
 ## Before You Start
 
-Open a terminal on Pax:
+Start VS Code on a compute node, as in Session 1:
 
-- OnDemand: <https://ondemand-prod.pax.tufts.edu/> > **Clusters > Tufts HPC Shell Access**
-- SSH: `ssh your_utln@login-prod.pax.tufts.edu`
+1. In OnDemand, <https://ondemand-prod.pax.tufts.edu/>, open **Interactive Apps** > **VS Code**.
+2. Request partition `batch`, **2 cores, 8 GB memory, 2 hours**, and click **Launch**.
+3. When the session card says **Running**, click **Connect to VS Code**, then open a
+   terminal from the menu (**☰**): **Terminal** > **New Terminal**.
 
-Set the course paths and make your work directory:
+Run every command in this lab in that terminal. Check where it runs:
+
+```bash
+hostname
+```
+
+When `hostname` shows a compute node, not a login node, set the course paths and make
+your work directory:
 
 ```bash
 export COURSE=/cluster/tufts/c27sp1bio0196
@@ -27,42 +36,35 @@ pwd
 
 `$COURSE` is the shared course allocation. `$MYWORK` is your own directory, named after
 your UTLN. Keep the downloaded reads and results there. Ask for help if you cannot create
-your directory. If you reconnect later, repeat these path definitions.
+your directory. These definitions last only in this terminal: if you open a new terminal
+or start a new VS Code session later, repeat them.
 
-## Part 1: Request a Compute Node
+## Part 1: Check Your Compute Node
 
 ```bash
-hostname
 sinfo -s
+squeue --me
 ```
 
-A hostname beginning with `login` identifies a shared login node. `sinfo -s` shows the
-cluster partitions and their availability. We will use the CPU partition `batch`.
+Pax has two kinds of machines. Login nodes, with names beginning with `login`, are shared
+by everyone who connects and are meant only for light work. Compute nodes do the real
+work, and the scheduler, SLURM, hands them out as jobs. `sinfo -s` shows the cluster
+partitions, which are groups of compute nodes, and their availability. We will use the CPU
+partition `batch`.
 
-Request an interactive shell on a compute node:
+`squeue --me` lists your jobs. The one running now is your VS Code session: OnDemand
+submitted it to SLURM for you, with the partition, cores, memory and time you entered in
+the form. A session can wait in the queue before it starts, shown as **Queued** on its
+card. Your terminal runs inside that job, on the node named in the `NODELIST(REASON)`
+column, the same name `hostname` printed. In Part 3 you will write the same kinds of
+requests yourself, as `#SBATCH` lines.
 
-```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 \
-  --mem=8G --time=01:30:00 --pty bash
-hostname
-```
-
-When `hostname` shows a compute node, not a login node, continue in that shell:
-
-```bash
-echo "Interactive job ID: $SLURM_JOB_ID"
-```
-
-The request may wait in the queue. When it starts, the hostname should identify a compute
-node. `--ntasks=1` requests one task, `--cpus-per-task=2` gives it two CPUs, and `--mem=8G`
-requests 8 GB of memory for the allocation.
-
-**Stay in this shell for Parts 2 and 3.** We will use it to check software and prepare and
-submit the batch script. The download will run in its own batch allocation with the
+**Keep this terminal open for Parts 2 and 3.** We will use it to check software and prepare
+and submit the batch script. The download will run in its own batch allocation with the
 resources requested in that script.
 
-**Checkpoint 1.** You are on a compute node. There is no need to request another
-interactive session during class.
+**Checkpoint 1.** Your terminal is on a compute node. One VS Code session is enough for the
+whole class; there is no need to start another.
 
 ## Part 2: Load the Software
 
@@ -122,7 +124,7 @@ ENA advertised about 22 GB of compressed FASTQ for these runs when checked on
 
 Write the batch script below. The pipeline will use its default configuration, and its
 tasks will run inside the batch allocation. We will not run the pipeline directly in
-our smaller interactive allocation.
+the smaller allocation of our VS Code session.
 
 ```bash
 mkdir -p logs
@@ -160,8 +162,11 @@ EOF
 
 Read the script from top to bottom:
 
-- `#SBATCH` lines request resources and name the log files. `%x` becomes the job name;
-  `%j` becomes the job ID. Create `logs/` before submitting.
+- `#SBATCH` lines request resources and name the log files. `--partition`,
+  `--cpus-per-task`, `--mem` and `--time` are the same kinds of requests you made in the
+  VS Code form, sized here for the download, and `--ntasks=1` runs one task, which gets
+  all the CPUs. `%x` becomes the job name; `%j` becomes the job ID. Create `logs/` before
+  submitting.
 - `module load` loads software inside the batch job, and `cd` selects the work directory.
 - `NXF_SINGULARITY_CACHEDIR` keeps downloaded container images in your own course
   directory so Nextflow can reuse them. Nextflow otherwise uses its default home and
@@ -178,7 +183,7 @@ both the setup and the script.
 
 ### 3.3 Submit Once and Copy the Job ID
 
-From your current compute-node shell:
+From your VS Code terminal:
 
 ```bash
 bash -n fetch_job.sh
@@ -202,30 +207,31 @@ squeue -u "$USER"
 ```
 
 Find the row whose `NAME` is **`fetchngs`** and copy its `JOBID` into your notes.
-You may also see your interactive shell job; that is a different allocation.
+You will also see the job running your VS Code session; that is a different allocation.
 `PD` means pending and `R` means running. A pending job has already been submitted;
 do not submit another copy just because it has not started yet.
 
 **In-class checkpoint.** You have `ids.csv`, `fetch_job.sh`, and the job ID
 for your fetchngs batch job. You are done with the in-class work.
 
-### 3.4 Leave the Interactive Session
+### 3.4 End the VS Code Session
 
-```bash
-exit
-```
-
-This releases the interactive allocation and returns you to the login node. The fetchngs
-batch job has its own allocation and can run after you leave the interactive shell or
-log out of Pax.
+In OnDemand, open **My Interactive Sessions** and click **Delete** on the VS Code card.
+This ends that job and releases its cores and memory. Closing the VS Code tab is not
+enough: the session keeps running until you delete it or its time runs out. The fetchngs
+batch job has its own allocation and keeps running after the VS Code session ends or you
+log out of OnDemand.
 
 ## After Class: Check the Download
 
+Start a VS Code session as in **Before You Start**, but request **6 cores, 18 GB memory,
+and 2 hours**, because the FASTQ checks below use six cores. Use this one session for all
+the after-class steps, and delete it in OnDemand when you finish. In its terminal, repeat
+the path definitions in **Before You Start**.
+
 ### Check the Job and Its Logs
 
-Reconnect to Pax, repeat the path definitions in **Before You Start**, and return to the
-download directory. **Replace `123456` below with your fetchngs job ID.** These commands
-inspect small logs and can run on the login node:
+Return to the download directory. **Replace `123456` below with your fetchngs job ID.**
 
 ```bash
 cd "$MYWORK/week-01/session-02/fetch"
@@ -253,16 +259,8 @@ identifiers rather than the run IDs in `ids.csv`.
 
 ### Verify the FASTQ Files on a Compute Node
 
-Do this after the download has completed. Request a fresh interactive session for these
-large-file checks:
-
-```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=6 \
-  --mem=18G --time=01:30:00 --pty bash
-hostname
-```
-
-When `hostname` shows a compute node, not a login node, continue in that shell:
+Do this after the download has completed, in the same six-core session. These checks
+read every FASTQ file in full:
 
 ```bash
 cd "$MYWORK/week-01/session-02/fetch"
@@ -279,12 +277,6 @@ for help if it reports an error. SeqKit should also finish without a parsing err
 `num_seqs` counts reads and `sum_len` counts bases. The two mate files of each paired-end
 library should have equal read counts. Long-read files can have fewer reads while still
 containing many bases because each read is longer.
-
-When you have reviewed the statistics, release the compute node:
-
-```bash
-exit
-```
 
 Keep the reads and `fastq_stats.tsv` for Week 2. The actual input path is
 `$MYWORK/week-01/session-02/fetch/results/fastq/`; use that path when a later handout asks
@@ -364,6 +356,7 @@ results on cluster storage.
 
 ## References
 
+- [Tufts HPC: VS Code on OnDemand](https://rtguides.it.tufts.edu/hpc/application/40-vscode.html)
 - [Tufts HPC: running software with SLURM](https://rtguides.it.tufts.edu/hpc/access/60-brief-slurm.html)
 - [nf-core/fetchngs usage](https://nf-co.re/fetchngs/usage)
 - [nf-core/fetchngs 1.13.0 runtime requirement](https://github.com/nf-core/fetchngs/blob/1.13.0/nextflow.config)

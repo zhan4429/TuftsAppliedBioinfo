@@ -9,7 +9,7 @@ Week 1 introduces the computational habits used throughout Applied Bioinformatic
 
 ## Before Class
 
-Make sure you can access Pax through OnDemand or SSH. You do not need prior command-line experience, but you should be ready to copy commands carefully, read outputs, and ask questions when the output differs from the lab.
+Make sure you can log in to OnDemand, <https://ondemand-prod.pax.tufts.edu/>: both labs run in VS Code, started from OnDemand. You do not need prior command-line experience, but you should be ready to copy commands carefully, read outputs, and ask questions when the output differs from the lab.
 
 ## Data and Outputs
 

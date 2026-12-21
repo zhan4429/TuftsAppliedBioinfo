@@ -112,16 +112,19 @@
 </table></div>
 <p>Week 3 reuses the Illumina RNA-seq downloaded in Week 1; no second RNA download is needed. Keep the published FASTQ files for the later labs.</p>
 <h2 id="before-you-start">Before You Start</h2>
-<p>You need a terminal on the Tufts HPC cluster, Pax.</p>
-<p>Option A: OnDemand</p>
+<p>You need a terminal on the Tufts HPC cluster, Pax. In the labs you get one from <strong>VS Code</strong>, started through OnDemand, the cluster&#x27;s web portal. OnDemand runs VS Code as a job on a compute node, so the terminal inside VS Code is already on a compute node, with the cores and memory you request.</p>
 <ol>
 <li>Go to <a href="https://ondemand-prod.pax.tufts.edu/">https://ondemand-prod.pax.tufts.edu/</a>.</li>
 <li>Log in with your Tufts UTLN and password, then complete 2FA.</li>
-<li>Open <strong>Clusters &gt; Tufts HPC Shell Access</strong>.</li>
+<li>Open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>.</li>
+<li>Request partition <code>batch</code>, <strong>2 cores, 8 GB memory, 2 hours</strong>. Leave the other fields at their defaults and click <strong>Launch</strong>.</li>
+<li>Your session appears as a card under <strong>My Interactive Sessions</strong>. It says <strong>Queued</strong> until the cluster has room for it, then <strong>Running</strong>. Click <strong>Connect to VS Code</strong>; VS Code opens in a new browser tab.</li>
+<li>Open a terminal from the menu button (<strong>☰</strong>, top left): <strong>Terminal</strong> &gt; <strong>New Terminal</strong>. The terminal opens at the bottom of the window.</li>
 </ol>
-<p>Option B: SSH</p>
-<pre class="lab-code"><code class=" language-bash">ssh your_utln@login-prod.pax.tufts.edu</code></pre>
-<p>You should land in your home directory, with a path like <code>/cluster/home/your_utln</code>, on a login node with a name like <code>login-p01</code>.</p>
+<p>Tufts Research Technology&#x27;s <a href="https://rtguides.it.tufts.edu/hpc/application/40-vscode.html">VS Code guide</a> shows these screens. Run every command in this lab in the VS Code terminal. First, check where it runs:</p>
+<pre class="lab-code"><code class=" language-bash">hostname</code></pre>
+<p>The name should be a compute node&#x27;s. Login nodes, which everyone shares when they connect to Pax, have names like <code>login-p01</code>; Lab 2 explains the difference.</p>
+<p>When you finish the lab, end the session: in OnDemand, open <strong>My Interactive Sessions</strong> and click <strong>Delete</strong> on its card. Closing the VS Code tab does not end it.</p>
 <h2 id="shared-setup">Shared Setup</h2>
 <p>We can set up a few environment variables to store the course paths we will use repeatedly. This is a common practice in bioinformatics pipelines.</p>
 <pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
@@ -131,10 +134,11 @@ ls &quot;$WEEK1_DATA&quot;</code></pre>
 <p><code>$MYWORK</code> is your own directory in the course allocation: all your work goes there. The shared course files sit in a separate location, <code>$WEEK1_DATA</code>, which you read but do not write to.</p>
 <p>Expected file:</p>
 <pre class="lab-code"><code class=" language-text">anno.gff3</code></pre>
-<p>Do not run real software on the login node. The commands in this lab are tiny and safe; Lab 2 introduces how to request a compute node.</p>
+<p>These variables last only in this terminal. If you open a new terminal or start a new VS Code session, run the <code>export</code> lines again.</p>
 <h2 id="part-1-where-am-i">Part 1: Where Am I?</h2>
 <h3 id="1-1-orient-yourself">1.1 Orient Yourself</h3>
-<pre class="lab-code"><code class=" language-bash">pwd
+<pre class="lab-code"><code class=" language-bash">cd                    # go to your home directory
+pwd
 whoami
 hostname
 ls -lha</code></pre>

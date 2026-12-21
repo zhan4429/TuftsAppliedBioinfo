@@ -67,10 +67,9 @@
           <blockquote><strong>Submit both batch jobs in class:</strong> the direct assembly in Part 1, then the same assembly as a pipeline in Part 2. They keep running after you leave. Everything after that is done after class, once both jobs have finished.</blockquote>
 <hr>
 <h2 id="before-you-start">Before You Start</h2>
-<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
-  --mem=32G --time=03:00:00 --pty bash
-hostname                      # must NOT say login-p0x</code></pre>
-<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<p>Start VS Code on a compute node, as in Week 1. In <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code>, <strong>8 cores, 32 GB memory, 3 hours</strong>, and click <strong>Launch</strong>. When the session is running, click <strong>Connect to VS Code</strong> and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). Run every command in this lab in that terminal.</p>
+<pre class="lab-code"><code class=" language-bash">hostname                      # must NOT say login-p0x</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that terminal:</p>
 <pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=&quot;$COURSE/$USER&quot;
 export SHARED=$COURSE/shared/wk3
@@ -135,7 +134,7 @@ EOF
 bash -n assemble.sh
 sbatch assemble.sh
 squeue --me</code></pre>
-<p>Two lines in that script are worth understanding. <code>module load hifiasm</code> sits inside the script even though you loaded it interactively: <code>sbatch</code> passes on the environment of the shell you submit from, so without it the job would work from one shell and fail from a fresh login. And because the heredoc delimiter is quoted, the script is written exactly as shown, so awk receives <code>&quot;\n&quot;</code> and prints a real newline between each contig name and its sequence.</p>
+<p>Two lines in that script are worth understanding. <code>module load hifiasm</code> sits inside the script even though you loaded it interactively: <code>sbatch</code> passes on the environment of the shell you submit from, so without it the job would work from one shell and fail from a fresh terminal. And because the heredoc delimiter is quoted, the script is written exactly as shown, so awk receives <code>&quot;\n&quot;</code> and prints a real newline between each contig name and its sequence.</p>
 <p><code>-i</code> tells hifiasm to ignore earlier <code>.bin</code> cache files with the same output prefix. This ensures that an earlier trial with fewer reads is not reused for the full-read assembly. It recomputes the assembly without requiring you to delete those files.</p>
 <p><strong>Question 1.</strong> Why does the script use <code>${SLURM_CPUS_PER_TASK}</code> instead of writing <code>-t 16</code>?</p>
 <details>
@@ -256,7 +255,7 @@ squeue --me</code></pre>
 <p><strong>Checkpoint 2.</strong> Both batch jobs are submitted and both job IDs are recorded. Neither job needs to finish before you leave class.</p>
 <hr>
 <h2 id="after-class">After Class</h2>
-<p>Everything from here on is done after class. Work on a compute node. If this is a new login, repeat the environment setup in Before You Start and load the tools from Section 1.1.</p>
+<p>Everything from here on is done after class, in a VS Code session. If your class session has ended, start a new one as in Before You Start, repeat the environment setup from that section, and load the tools from Section 1.1.</p>
 <p>Wait until both jobs have finished successfully. Check their states with <code>sacct</code>, replacing the example IDs with your direct-assembly and pipeline job IDs:</p>
 <pre class="lab-code"><code class=" language-bash">sacct -j 12345,67890 --format=JobID,JobName,State,ExitCode</code></pre>
 <p>If a job failed, inspect its logs and resolve the failure before continuing.</p>
