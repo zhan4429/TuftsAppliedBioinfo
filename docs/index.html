@@ -66,7 +66,7 @@
             <th scope="row" class="col-week"><span class="week-num">1</span></th>
             <td class="col-topic">
               <span class="topic-title">Command line, HPC, and reproducible environments</span>
-              <p class="topic-detail">Linux command line, text processing, Git/GitHub basics, HPC job submission with SLURM, conda/mamba environments, containers, public databases, and dataset inspection.</p>
+              <p class="topic-detail">Linux command line, text processing, Git/GitHub basics, HPC job submission with SLURM, environment modules, containers, public databases, and dataset inspection.</p>
             </td>
             <td class="col-labs">
               <ul class="session-list">
@@ -138,21 +138,30 @@
             </td>
             <td class="col-labs"></td>
           </tr>
-          <tr class="upcoming">
+          <tr class="has-labs">
             <th scope="row" class="col-week"><span class="week-num">8</span></th>
             <td class="col-topic">
               <span class="topic-title">Single-cell RNA-seq preprocessing</span>
               <p class="topic-detail">10x barcodes and UMIs, Cell Ranger, STARsolo, alevin-fry, nf-core/scrnaseq, AnnData and Seurat objects, QC, filtering, normalization, and feature selection.</p>
             </td>
-            <td class="col-labs"></td>
+            <td class="col-labs">
+              <ul class="session-list">
+                <li><span class="session">Session 1</span><a href="labs/week-08/Lab_scRNAseq_Session1_From_Reads_To_Counts.html">scRNA-seq: From Reads To Counts</a></li>
+              </ul>
+            </td>
           </tr>
-          <tr class="upcoming">
+          <tr class="has-labs">
             <th scope="row" class="col-week"><span class="week-num">9</span></th>
             <td class="col-topic">
               <span class="topic-title">Single-cell analysis and spatial transcriptomics</span>
               <p class="topic-detail">Dimensionality reduction, clustering, marker genes, cell type annotation, batch integration, pseudobulk differential expression, and spatial transcriptomics.</p>
             </td>
-            <td class="col-labs"></td>
+            <td class="col-labs">
+              <ul class="session-list">
+                <li><span class="session">Session 2</span><a href="labs/week-09/Lab_scRNAseq_Session2_From_Cells_To_Cell_Types.html">scRNA-seq: From Cells To Cell Types</a></li>
+                <li><span class="session">Session 3</span><a href="labs/week-09/Lab_scRNAseq_Session3_From_Cell_Types_To_Disease_Differences.html">scRNA-seq: From Cell Types To Disease Differences</a></li>
+              </ul>
+            </td>
           </tr>
           <tr class="has-labs">
             <th scope="row" class="col-week"><span class="week-num">10</span></th>
@@ -163,7 +172,7 @@
             <td class="col-labs">
               <ul class="session-list">
                 <li><span class="session">Session 1</span><a href="labs/week-10/Lab_Week10_Session1_16S_Amplicon.html">From Amplicon Reads to an ASV Table</a></li>
-                <li><span class="session">Session 2</span><a href="labs/week-10/Lab_Week10_Session2_Shotgun_Statistics.html">Shotgun Profiles, Community Statistics, and MAG Quality</a></li>
+                <li><span class="session">Session 2</span><a href="labs/week-10/Lab_Week10_Session2_Shotgun_Statistics.html">Shotgun Profiles with nf-core/taxprofiler</a></li>
               </ul>
             </td>
           </tr>
@@ -235,6 +244,10 @@ git pull</code></pre>
             <ul class="resource-list">
               <li><a href="tutorials/awk-cheatsheet.html">AWK Cheat Sheet</a><p>Select rows and columns, calculate totals, and build counting pipelines with worked examples.</p></li>
               <li><a href="tutorials/guide-git-github-on-pax.html">Set Up Git and GitHub on Pax</a><p>Configure Git identity, add an SSH key to GitHub, and connect Pax repositories safely.</p></li>
+              <li><a href="tutorials/nextflow-guide.html">Nextflow fundamentals on the Tufts HPC</a><p>From a Bash loop to a reproducible workflow on the Tufts HPC cluster.</p></li>
+              <li><a href="tutorials/nf-core-guide.html">nf-core fundamentals on the Tufts HPC</a><p>Run a ready-made bioinformatics pipeline on the Tufts HPC cluster.</p></li>
+              <li><a href="tutorials/scrnaseq-cell-types-to-disease.html">Single-Cell RNA-seq In R: From Cell Types To Disease Differences</a><p>A step-by-step walk through the R script s301celltypesto_disease.R: cell-type proportions, an interferon module score, and pseudobulk differential expression with DESeq2. For...</p></li>
+              <li><a href="tutorials/scrnaseq-cells-to-cell-types.html">Single-Cell RNA-seq In R: From Cells To Cell Types</a><p>A step-by-step walk through the R script s201cellstocell_types.R: every step, why we do it, the code, and the result it gives. Use it to read along in class, or to repeat the...</p></li>
               <li><a href="tutorials/sed-cheatsheet.html">sed Cheat Sheet</a><p>Replace text, edit prefixes and suffixes, select lines, and save changes to a new file.</p></li>
             </ul>
           </div>

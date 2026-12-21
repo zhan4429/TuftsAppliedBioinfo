@@ -409,7 +409,7 @@ awk -F'\t' 'function name(s,  n, t, j, x) {n = split(s, t, ";"); for (j = n; j >
 ::: Answer
 Every other genus's share fell, though their counts did not change at all. Everything on the barplot sums to one, so one real increase produces an apparent decrease in everything else.
 
-So a genus that looks lower in one sample than another may have decreased, or something else may have increased, and sequencing alone cannot tell you which. The same happens down the dilution series: the mock genera's shares fall not because the mock changed, but because contaminants take up more of the total. That is the compositional problem from the lecture, and it is why the statistics in Session 2 use methods built for it.
+So a genus that looks lower in one sample than another may have decreased, or something else may have increased, and sequencing alone cannot tell you which. The same happens down the dilution series: the mock genera's shares fall not because the mock changed, but because contaminants take up more of the total. That is the compositional problem from the lecture, and it applies just as much to the shotgun profiles in Session 2, which are shares too.
 :::
 
 > **CHECKPOINT 5** — Everyone can say what their blank contains, how far the mock is off, how the contamination grows down the series, and what is on the y-axis.

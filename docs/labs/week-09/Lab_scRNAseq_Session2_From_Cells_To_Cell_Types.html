@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="scRNA-seq: From Cells To Cell Types for Applied Bioinformatics, Tufts University.">
+    <title>scRNA-seq: From Cells To Cell Types | Applied Bioinformatics</title>
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="../../assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../../styles.css">
+    <script src="../../assets/lab-code-copy.js" defer></script>
+  </head>
+  <body class="doc-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="institution-bar">
+      <div class="wrap">
+        <a href="https://www.tufts.edu">Tufts University</a>
+        <span>Department of Biology</span>
+      </div>
+    </div>
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a class="site-title" href="../../index.html">Applied Bioinformatics</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="../../index.html#labs">Schedule</a>
+          <a href="../../readings/index.html">Readings</a>
+          <a href="../../index.html#setup">Setup</a>
+          <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main class="lab-main wrap" id="main">
+      <div class="lab-shell">
+        <aside class="lab-toc" aria-label="Table of contents">
+          <a class="back-link" href="../../index.html#labs">Back to schedule</a>
+          <details class="toc-details" open>
+            <summary>On this page</summary>
+            <nav>
+            <a class="toc-level-3" href="#what-you-do-today-and-why">What you do today, and why</a>
+            <a class="toc-level-2" href="#before-you-start">Before You Start</a>
+            <a class="toc-level-3" href="#the-seurat-object-in-5-minutes">The Seurat object in 5 minutes</a>
+            <a class="toc-level-2" href="#part-1-filter-cells-then-remove-samples-with-too-few-cells">Part 1: Filter Cells, Then Remove Samples With Too Few Cells</a>
+            <a class="toc-level-3" href="#1-1-filter-cells-with-your-thresholds">1.1 Filter cells with your thresholds</a>
+            <a class="toc-level-3" href="#1-2-which-samples-would-you-remove">1.2 Which samples would you remove?</a>
+            <a class="toc-level-2" href="#part-2-normalize-pca-umap-no-correction">Part 2: Normalize, PCA, UMAP (No Correction)</a>
+            <a class="toc-level-2" href="#part-3-harmony">Part 3: Harmony</a>
+            <a class="toc-level-2" href="#part-4-clusters-and-marker-genes">Part 4: Clusters And Marker Genes</a>
+            <a class="toc-level-2" href="#part-5-name-the-cell-types">Part 5: Name The Cell Types</a>
+            <a class="toc-level-3" href="#5-1-known-marker-genes">5.1 Known marker genes</a>
+            <a class="toc-level-3" href="#5-2-clusters-that-are-hard-to-name-group-work-15-minutes">5.2 Clusters that are hard to name (group work, 15 minutes)</a>
+            <a class="toc-level-3" href="#5-3-name-the-clusters">5.3 Name the clusters</a>
+            <a class="toc-level-2" href="#part-6-what-you-share-when-you-publish">Part 6: What You Share When You Publish</a>
+            <a class="toc-level-3" href="#running-it-as-a-job-instead">Running it as a job instead</a>
+            <a class="toc-level-2" href="#takeaways">Takeaways</a>
+            <a class="toc-level-2" href="#homework-before-session-3">Homework (before Session 3)</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="lab-article">
+          <header class="lab-hero">
+            <p class="lab-label">Week 9, Session 2</p>
+            <h1>scRNA-seq: From Cells To Cell Types</h1>
+          </header>
+          <blockquote>Last session you turned reads into counts and looked at quality. Today you decide which samples and cells to keep, group similar cells into clusters, and give each cluster a cell-type name.</blockquote>
+<h3 id="what-you-do-today-and-why">What you do today, and why</h3>
+<ol>
+<li><strong>Remove low-quality cells, then samples with too few cells</strong> (Part 1): bad cells form fake clusters and hide real ones.</li>
+<li><strong>Normalize and reduce the data</strong> (Part 2): 20,000+ genes per cell are too many to compare directly; PCA keeps the main patterns.</li>
+<li><strong>Correct for sample differences with Harmony</strong> (Part 3): without it, cells may group by sample instead of by cell type.</li>
+<li><strong>Find clusters and their marker genes</strong> (Part 4), and <strong>name the cell types</strong> (Part 5) using genes we already know.</li>
+</ol>
+<p>Cell types are the base of everything in Session 3: we count cells per type, and we compare lupus and healthy skin <strong>within</strong> one cell type.</p>
+<hr>
+<h2 id="before-you-start">Before You Start</h2>
+<p>Start the <strong>RStudio</strong> app in OnDemand (<strong>Interactive Apps</strong> &gt; <strong>RStudio</strong>) with <strong>R version 4.6.2, 8 cores, 40 GB memory, 3 hours</strong>. Today R holds all cells and runs PCA, Harmony, UMAP and marker tests, so it needs more memory than last time. We use <strong>R 4.6.2</strong> with <strong>Seurat 5.5.0</strong> (in the RStudio app, choose R version 4.6.2; in a terminal or a job, use <code>module load r/4.6.2</code>).</p>
+<p>In RStudio:</p>
+<pre class="lab-code"><code class=" language-r">setwd(&quot;/cluster/tufts/c27sp1bio0196/&lt;your_utln&gt;/wk8_9_scrnaseq/scripts&quot;)
+file.exists(&quot;../results/s1_merged_raw.rds&quot;)    # should be TRUE</code></pre>
+<p>If it is <code>FALSE</code> (you did not finish Session 1), use the instructor&#x27;s copy: in the SETTINGS section of the script, set <code>INPUT_RDS</code> to the backup path written in the comment below it (<code>/cluster/tufts/workshop/applied_bi/data/wk8_9_scrnaseq/checkpoints/s1_merged_raw.rds</code>).</p>
+<p>Open <code>s2_01_cells_to_cell_types.R</code>. The script is general (it works for other projects too): everything that depends on this project, such as thresholds, number of PCs, resolution and the marker list, is in the <strong>SETTINGS</strong> section at the top, and the data object is called <code>seurat_obj</code>. A step-by-step explanation of every line, with the plot each step makes, is in the tutorial <a href="../../tutorials/scrnaseq-cells-to-cell-types.html">Single-Cell RNA-seq In R: From Cells To Cell Types</a>; keep it open while you work.</p>
+<p><strong>Read the script first (5 minutes).</strong> Be ready to explain:</p>
+<ul>
+<li>Which file does it read, and which files does it write (where)?</li>
+<li>Which lines remove cells or samples? Which numbers (<code>MIN_UMI</code>, <code>MIN_GENES</code>, <code>MAX_MT</code>, <code>MIN_CELLS</code>) decide that?</li>
+<li>In which part does Harmony appear, and what is different in the UMAP before and after it?</li>
+<li>What does the script ask <strong>you</strong> to fill in by hand in Part 5?</li>
+</ul>
+<p>Write down any line you do not understand; we go through these together. Then run the script <strong>one part at a time</strong> and look at every result.</p>
+<h3 id="the-seurat-object-in-5-minutes">The Seurat object in 5 minutes</h3>
+<p>Seurat is the R package we use for the whole analysis. It keeps everything in <strong>one object</strong> (<code>seurat_obj</code>): the counts, a table with information about each cell, and every result we add (PCA, UMAP, clusters, cell types). Most lines of the script look like <code>seurat_obj &lt;- SomeFunction(seurat_obj)</code>: the function adds something to the object and gives the whole object back.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Part of the object</th>
+<th>What it holds</th>
+<th>Look at it with</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>layers <code>counts</code>, <code>data</code>, <code>scale.data</code></td>
+<td>genes × cells tables: raw counts, normalized, scaled</td>
+<td><code>Layers(seurat_obj)</code></td>
+</tr>
+<tr>
+<td><code>meta.data</code></td>
+<td>one row per cell: sample, condition, QC numbers, later cluster and cell type</td>
+<td><code>head(seurat_obj@meta.data)</code>, <code>seurat_obj$sample</code></td>
+</tr>
+<tr>
+<td>reductions</td>
+<td>PCA, Harmony and UMAP coordinates of each cell</td>
+<td><code>Reductions(seurat_obj)</code></td>
+</tr>
+<tr>
+<td>identities</td>
+<td>the group of each cell used by marker tests (the cluster, after Part 4)</td>
+<td><code>table(Idents(seurat_obj))</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>In Seurat, <strong>columns are cells and rows are genes</strong>: <code>ncol(seurat_obj)</code> = number of cells. The tutorial section <a href="../../tutorials/scrnaseq-cells-to-cell-types.html">Background: The Seurat Package</a> shows the whole object and which step adds what.</p>
+<p>Run the first lines of Part 1 (up to <code>head(seurat_obj@meta.data)</code>).</p>
+<p><strong>Warm-up question.</strong> How many cells and genes does the object have? How many layers, and why that many? Which columns does <code>meta.data</code> have, and which of them did we add ourselves in Session 1?</p>
+<details>
+<summary>Answer</summary>
+<p>68,125 cells (our analysis). There is one <code>counts</code> layer per sample (28), because Session 1 merged 28 separate samples; <code>JoinLayers</code> makes it one table. <code>orig.ident</code>, <code>nCount_RNA</code> and <code>nFeature_RNA</code> are made by Seurat; <code>sample</code>, <code>condition</code>, <code>patient</code> and <code>percent.mt</code> were added by our Session 1 script.</p>
+</details>
+<hr>
+<h2 id="part-1-filter-cells-then-remove-samples-with-too-few-cells">Part 1: Filter Cells, Then Remove Samples With Too Few Cells</h2>
+<h3 id="1-1-filter-cells-with-your-thresholds">1.1 Filter cells with your thresholds</h3>
+<p>Put <strong>your</strong> thresholds from the homework into <code>MIN_UMI</code>, <code>MIN_GENES</code> and <code>MAX_MT</code> in the SETTINGS section (the script starts with the paper&#x27;s values: 500, 100, 10).</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Rule</th>
+<th>QC number</th>
+<th>A cell fails if</th>
+<th>Why</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>MIN_UMI</code></td>
+<td><code>nCount_RNA</code>: RNA molecules (UMIs) in the cell</td>
+<td>too few UMIs</td>
+<td>empty droplet with only free-floating RNA, or a broken cell</td>
+</tr>
+<tr>
+<td><code>MIN_GENES</code></td>
+<td><code>nFeature_RNA</code>: genes detected</td>
+<td>too few genes</td>
+<td>too little information to place the cell</td>
+</tr>
+<tr>
+<td><code>MAX_MT</code></td>
+<td><code>percent.mt</code>: % of UMIs from mitochondrial genes</td>
+<td>too high</td>
+<td>damaged or dying cell: its cytoplasmic RNA leaked out, mitochondrial RNA stayed</td>
+</tr>
+</tbody>
+</table></div>
+<p>The script does this in four small steps, so you can see what each rule does:</p>
+<ul>
+<li><strong>(a) Look:</strong> <code>../figures/s2_qc_thresholds.png</code>: a histogram of each QC number with your threshold as a red line.</li>
+<li><strong>(b) Count:</strong> how many cells fail each rule.</li>
+<li><strong>(c) Apply one rule at a time:</strong> cells left after each rule (<code>../tables/s2_cell_filter_steps.csv</code>). The result is the same as applying all three rules together.</li>
+<li><strong>(d) Per sample:</strong> cells before and after (<code>../tables/s2_cells_before_after_filter.csv</code>).</li>
+</ul>
+<p>The <a href="../../tutorials/scrnaseq-cells-to-cell-types.html">tutorial</a> (Step 2) explains each rule in detail, including when a threshold is too strict.</p>
+<p><strong>Question 1.</strong> Look at <code>s2_qc_thresholds.png</code>. Does each red line cut off a small tail of poor cells, or does it cut into the main group of cells? Which rule removed the most cells in <code>s2_cell_filter_steps.csv</code>?</p>
+<details>
+<summary>Answer</summary>
+<p>A good threshold sits in a valley or at the start of a long tail. In skin, the mitochondrial rule often removes many cells, because dissociating skin damages cells; check which rule it is in your table. In our analysis, the mitochondrial rule removed by far the most: 7,989 cells (11.7%) have more than 10% mitochondrial UMIs, against 15 with too few UMIs and 11 with too few genes. Applied one at a time: 15, 11, then 7,982 cells (68,125 → 60,117). The gene rule removes very few, because cells with fewer than 100 genes were already dropped when the object was made in Session 1 (the few left fell just under 100 when rare genes were dropped).</p>
+</details>
+<p><strong>Question 2.</strong> Which samples lost the most cells (<code>s2_cells_before_after_filter.csv</code>)? What does that tell you about those samples?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis (paper&#x27;s thresholds) all samples kept 75–97% of their cells (68,125 → 60,117 cells, 88%). The lupus samples lost the most: <code>Lupus-Les_D4</code> kept 75%, <code>Lupus-Les_D2</code> 79%, <code>Lupus-NonLes_D3</code> 79%, <code>Lupus-NonLes_D2</code> 80%; several healthy samples kept more than 95%. Samples that lose many cells had many low-UMI or high-mitochondrial cells: damaged or dying cells, often from a hard dissociation. Compare with their <code>percent.mt</code> violins from Session 1.</p>
+</details>
+<h3 id="1-2-which-samples-would-you-remove">1.2 Which samples would you remove?</h3>
+<p><strong>Discussion (5 minutes).</strong> Look at your Session 1 homework (<code>s1_qc_violin.png</code>, <code>s1_cells_per_sample.csv</code>) and Question 8 of Session 1. Which samples would you remove, and why?</p>
+<p>We use a <strong>rule with a number</strong>, not a sample name: remove samples with fewer than <code>MIN_CELLS &lt;- 200</code> cells (SETTINGS) after cell filtering. A sample with very few cells gives unreliable cell-type proportions and weak pseudobulk counts (Session 3). The rule removes <strong><code>Healthy_D13</code></strong>. Its Cell Ranger report shows why it is a failed library and not just a small sample: 111 cells, sequencing saturation 98.4%, and few UMIs per cell although it had the most reads of all samples (see the <a href="../../tutorials/scrnaseq-cells-to-cell-types.html">tutorial</a>, Step 3, for what saturation means).</p>
+<p><strong>Write the rule, the removed sample and the reason in your progress report.</strong> Removing data is fine when there is a clear reason; removing it without saying so is not.</p>
+<p><strong>Question 3.</strong> After removing <code>Healthy_D13</code> we have 13 healthy, 7 lesional and 7 non-lesional samples. Does this change our main comparison (lesional vs non-lesional skin of the same patients)?</p>
+<details>
+<summary>Answer</summary>
+<p>No. The paired comparison uses only the 7 patients&#x27; lesional and non-lesional samples. Healthy samples are a reference for &quot;normal skin&quot;; 13 are still plenty.</p>
+</details>
+<p><strong>Checkpoint 1.</strong> You know how many cells are left (<code>ncol(seurat_obj)</code>), and your thresholds are written in your report.</p>
+<hr>
+<h2 id="part-2-normalize-pca-umap-no-correction">Part 2: Normalize, PCA, UMAP (No Correction)</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Step</th>
+<th>Function</th>
+<th>What it does</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Normalize</td>
+<td><code>NormalizeData</code></td>
+<td>divides each cell&#x27;s counts by its total, multiplies by 10,000, takes log: cells with more UMIs become comparable to cells with fewer</td>
+</tr>
+<tr>
+<td>Variable genes</td>
+<td><code>FindVariableFeatures</code></td>
+<td>picks 2,000 genes that differ most between cells; these carry the cell-type signal</td>
+</tr>
+<tr>
+<td>Scale</td>
+<td><code>ScaleData</code></td>
+<td>each gene gets mean 0 and variance 1, so highly expressed genes do not dominate</td>
+</tr>
+<tr>
+<td>PCA</td>
+<td><code>RunPCA</code></td>
+<td>summarizes the 2,000 genes into 50 principal components</td>
+</tr>
+<tr>
+<td>UMAP</td>
+<td><code>RunUMAP</code></td>
+<td>draws the cells in 2D from the first 30 PCs; nearby cells have similar expression</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at <code>../figures/s2_elbow.png</code>: after how many PCs does the curve become flat? The paper used 30; we use 30 too.</p>
+<p>Look at <code>../figures/s2_umap_before_harmony.png</code> (left: colored by sample; right: by condition).</p>
+<p><strong>Question 4.</strong> Do some groups of cells contain mostly one sample? Is that biology or a technical effect?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis the main cell groups are separate already, and most groups contain cells from many samples, but inside the large keratinocyte group cells partly form sample-specific patches. If one cell type (for example keratinocytes) splits into separate groups that each come mostly from one sample, that is usually a technical <strong>batch effect</strong>: each sample was processed and sequenced separately. Some separation by condition can be real biology (for example interferon-activated keratinocytes in lupus), which is why we look at both colorings.</p>
+</details>
+<hr>
+<h2 id="part-3-harmony">Part 3: Harmony</h2>
+<p>Harmony adjusts the PCA so that cells of the same type from different samples come together, while different cell types stay apart. It uses the <code>sample</code> of each cell (the counts are split by sample in Part 2).</p>
+<p>Look at <code>../figures/s2_umap_after_harmony.png</code> and compare it with the plot before Harmony. Then look at <code>../figures/s2_umap_split_by_condition.png</code> (one panel per condition): is every cell group found in healthy, lesional and non-lesional skin?</p>
+<p>In the colored plots, cells are drawn in random order (<code>shuffle = TRUE</code>); otherwise the last samples are drawn on top and hide the others.</p>
+<p><strong>Question 5.</strong> What changed after Harmony? Does Harmony change the counts?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis, the sample-specific patches in the keratinocyte group became much smaller. Samples now mix within each group of cells. Harmony only changes the PCA coordinates (a new reduction called <code>harmony</code>) that we use for clusters and UMAP. <strong>The counts are not changed.</strong> That is why later, for differential expression (Session 3), we use the original counts.</p>
+</details>
+<p><strong>Question 6.</strong> Can batch correction also remove real biology? Give an example from this study.</p>
+<details>
+<summary>Answer</summary>
+<p>Yes. If a real difference is strongly linked to sample (for example, a cell state found only in lupus samples), a strong correction can pull those cells into the healthy cells&#x27; group. Always compare before and after, and check that known biology (here: interferon-high keratinocytes in lupus) is still visible.</p>
+</details>
+<p><strong>Checkpoint 3.</strong> You have both UMAP plots and can describe the difference in one sentence.</p>
+<hr>
+<h2 id="part-4-clusters-and-marker-genes">Part 4: Clusters And Marker Genes</h2>
+<p><code>FindNeighbors</code> + <code>FindClusters</code> (<code>RESOLUTION &lt;- 0.5</code> in SETTINGS, as in the paper) group cells with similar expression. <code>FindAllMarkers</code> finds genes that are higher in one cluster than in all others.</p>
+<p>Look at <code>../figures/s2_umap_clusters.png</code> and <code>../tables/s2_cluster_markers_top10.csv</code>.</p>
+<p><strong>Question 7.</strong> How many clusters did you get? What would happen with resolution 0.2 or 1.0?</p>
+<details>
+<summary>Answer</summary>
+<p>Our analysis gave 26 clusters (0–25) with resolution 0.5, the same number as the paper. A lower resolution gives fewer, bigger clusters; a higher resolution splits them into more, smaller ones. There is no single right number: choose a resolution where clusters match clear differences in marker genes. A cluster is not automatically a cell type: several clusters can be one cell type (for example several keratinocyte clusters).</p>
+</details>
+<hr>
+<h2 id="part-5-name-the-cell-types">Part 5: Name The Cell Types</h2>
+<h3 id="5-1-known-marker-genes">5.1 Known marker genes</h3>
+<p>Open <code>../figures/s2_dotplot_known_markers.png</code>. Each column is a known marker gene, each row a cluster. <strong>Dot size</strong> = % of cells in the cluster that express the gene; <strong>color</strong> = average expression.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Cell type</th>
+<th>Marker genes</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Basal keratinocytes</td>
+<td>KRT5, KRT14, KRT15</td>
+</tr>
+<tr>
+<td>Spinous keratinocytes</td>
+<td>KRT1, KRT10</td>
+</tr>
+<tr>
+<td>Granular keratinocytes (top layer)</td>
+<td>FLG, LORICRIN</td>
+</tr>
+<tr>
+<td>Follicular keratinocytes (hair follicle)</td>
+<td>SOX9, GJB6</td>
+</tr>
+<tr>
+<td>Cycling cells</td>
+<td>MKI67, TOP2A</td>
+</tr>
+<tr>
+<td>Fibroblasts</td>
+<td>COL1A1, COL1A2, DCN, LUM</td>
+</tr>
+<tr>
+<td>Endothelial cells (blood vessels)</td>
+<td>PECAM1, VWF, CDH5</td>
+</tr>
+<tr>
+<td>Lymphatic endothelial cells</td>
+<td>LYVE1, PROX1, CCL21</td>
+</tr>
+<tr>
+<td>Pericytes</td>
+<td>RGS5, KCNJ8</td>
+</tr>
+<tr>
+<td>Smooth muscle cells</td>
+<td>MYH11, ACTG2</td>
+</tr>
+<tr>
+<td>T / NK cells</td>
+<td>CD3D, CD2, NKG7</td>
+</tr>
+<tr>
+<td>Myeloid cells (incl. Langerhans cells: CD207)</td>
+<td>LYZ, CD74, HLA-DRA, CD207</td>
+</tr>
+<tr>
+<td>Mast cells</td>
+<td>TPSAB1, CPA3</td>
+</tr>
+<tr>
+<td>B / plasma cells</td>
+<td>MS4A1, JCHAIN</td>
+</tr>
+<tr>
+<td>Melanocytes</td>
+<td>PMEL, TYRP1, MLANA</td>
+</tr>
+<tr>
+<td>Schwann cells (nerves)</td>
+<td>MPZ, PMP2</td>
+</tr>
+<tr>
+<td>Eccrine (sweat) gland</td>
+<td>DCD, SCGB2A2</td>
+</tr>
+<tr>
+<td>Red blood cells (contamination)</td>
+<td>HBB, HBA1</td>
+</tr>
+</tbody>
+</table></div>
+<p>Also look at <code>../tables/s2_cluster_markers_top10.csv</code> and <code>../figures/s2_dotplot_top3_markers.png</code>: the top genes of each cluster, chosen among genes expressed in at least half of the cluster&#x27;s cells (<code>TOP_MIN_PCT</code> in SETTINGS).</p>
+<h3 id="5-2-clusters-that-are-hard-to-name-group-work-15-minutes">5.2 Clusters that are hard to name (group work, 15 minutes)</h3>
+<p>Most clusters match one cell type clearly. A few do not; this happens in every real dataset, and there may be no single right answer. Your job is to collect evidence, choose a careful name, and write down why.</p>
+<p>A cluster can be hard to name because it is:</p>
+<ul>
+<li>a <strong>state</strong> of a known cell type (for example stressed or interferon-activated cells),</li>
+<li><strong>doublets</strong> (two cells in one droplet: markers of two cell types, more genes and UMIs),</li>
+<li><strong>low-quality cells</strong> (weak markers, few genes, high mitochondrial or ribosomal genes), or</li>
+<li>a cell type <strong>missing from the marker list</strong> (search its top genes, for example in the <a href="https://www.proteinatlas.org/humanproteome/single+cell">Human Protein Atlas</a>).</li>
+</ul>
+<p>Write your unclear clusters into <code>CHECK_CLUSTERS</code> and the genes you want to see into <code>CHECK_GENES</code> (SETTINGS), then run Part 5.2. It gives you:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Output</th>
+<th>What to look for</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>top-10 genes of the unclear clusters (printed)</td>
+<td>genes of one cell type, of two cell types, or stress/ribosomal genes?</td>
+</tr>
+<tr>
+<td><code>../figures/s2_qc_violin_by_cluster.png</code></td>
+<td>genes, UMIs and mito % compared with similar clusters</td>
+</tr>
+<tr>
+<td><code>top_sample_percent</code> (printed), <code>../tables/s2_cells_per_cluster_and_sample.csv</code></td>
+<td>does most of the cluster come from one sample?</td>
+</tr>
+<tr>
+<td><code>cluster_by_condition</code> (printed), <code>../tables/s2_condition_percent_per_cluster.csv</code></td>
+<td>is the cluster found mostly in one condition?</td>
+</tr>
+<tr>
+<td><code>../figures/s2_featureplot_check_genes.png</code></td>
+<td>is a gene in the whole cluster, or only in some cells?</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each group takes one unclear cluster and reports in 1 minute: the evidence, the name, and one of three decisions:</p>
+<ol>
+<li><strong>name it with a question mark</strong> (for example <code>Follicular KC?</code>) and keep it,</li>
+<li><strong>merge</strong> it into its closest cell type, or</li>
+<li><strong>remove</strong> it (<code>doublet</code>, <code>low quality</code>), only with clear evidence.</li>
+</ol>
+<h3 id="5-3-name-the-clusters">5.3 Name the clusters</h3>
+<ol>
+<li>Open <code>../tables/s2_cluster_annotation_TEMPLATE.csv</code> (one row per cluster; the <code>cells</code> column shows the cluster size).</li>
+<li>Fill in <code>cell_type</code> for every cluster, using the dot plot and the top-10 marker table.</li>
+<li>Save it as <code>../metadata/cluster_annotation.csv</code>.</li>
+<li>Run the rest of Part 5.3: it adds <code>cell_type</code> to every cell and draws <code>../figures/s2_umap_cell_types.png</code>.</li>
+</ol>
+<p><strong>Question 8.</strong> Pick one cluster you could not name easily. Which evidence did you check, what is your best guess, and which of the three decisions did you choose?</p>
+<details>
+<summary>Answer</summary>
+<p>Answers vary; a careful name with evidence is a good answer. In our analysis three clusters were unclear:</p>
+<ul>
+<li><strong>Cluster 9:</strong> keratinocyte genes with some SOX9 and GJB6 (hair follicle), but also ABCA12 and CERS3 (upper layers). Best guess: <code>Follicular KC?</code>.</li>
+<li><strong>Cluster 18:</strong> weaker KRT5/KRT14 than the other basal clusters; top genes MT1X and ribosomal genes, which are high in most other cells too. Its cells have far fewer genes (median about 870) than the other basal keratinocytes (about 3,000). Best guess: <code>Low-quality KC?</code>; removing it is defensible.</li>
+<li><strong>Cluster 25</strong> (194 cells): fibroblast genes plus interferon genes (IFIT1, IFIT3), and some keratinocyte genes. Its cells have about twice the genes and UMIs of the other fibroblasts (median about 4,800 genes and 19,000 UMIs vs 3,000–3,700 genes and 7,000–10,600 UMIs). That fits fibroblast–keratinocyte <strong>doublets</strong> better than a real interferon-high state. Best guess: <code>doublet?</code> (our annotation kept the careful name <code>Fibroblast (IFN-high?)</code>).</li>
+</ul>
+<p>Compare with <strong>cluster 14</strong> (KRT6, KRT16, S100A8/9): 64% of its cells are from lesional skin, while only 23.5% of all cells are lesional. That is a disease-related keratinocyte state: an unusual cluster that is real biology, not an error. No cluster in our analysis came mostly from one sample (at most 38%).</p>
+<p>Label clusters honestly (&quot;doublet?&quot;, &quot;low quality?&quot;) instead of forcing a name, and write the reason in your report.</p>
+</details>
+<p><strong>Question 9.</strong> The paper found 10 major cell types. Compare your UMAP with theirs (Billi et al. 2022, Figure 1). Which cell types do you find, and which are the biggest?</p>
+<details>
+<summary>Answer</summary>
+<p>In our analysis we could name these types: keratinocytes (basal, spinous, granular, cycling, activated, follicular?), fibroblasts, endothelial cells, lymphatic endothelial cells, pericytes, smooth muscle cells, T cells, myeloid cells, mast cells, melanocytes, Schwann cells, eccrine gland cells, and red blood cells (contamination). B / plasma cells did not form their own cluster. The biggest groups in our analysis (60,024 cells): keratinocytes about 28,400 (all keratinocyte groups together; spinous 13,897, basal 7,431), fibroblasts about 10,700, T cells 7,433, endothelial cells 3,506, pericytes 2,577, melanocytes 2,139, myeloid cells 1,796. In the paper, keratinocytes were also the largest group (about 25,000 cells), then fibroblasts (about 8,600). Our numbers differ a little because our Cell Ranger version counts intronic reads and our QC choices differ.</p>
+</details>
+<p><strong>Checkpoint 5.</strong> You have <code>s2_umap_cell_types.png</code>, your <code>cluster_annotation.csv</code>, and <code>../results/s2_annotated.rds</code>.</p>
+<hr>
+<h2 id="part-6-what-you-share-when-you-publish">Part 6: What You Share When You Publish</h2>
+<p>When you publish single-cell data, GEO and journals ask for the raw reads (FASTQ) and the <strong>processed data</strong>. For processed data, share the <strong>raw counts</strong> (UMI counts, before normalization), not only normalized values: normalized values can always be made again from raw counts, but not the other way round, and other people may want to normalize differently.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>What</th>
+<th>Before or after your QC?</th>
+<th>Share?</th>
+<th>In this course</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>FASTQ files</td>
+<td>before everything</td>
+<td>yes (SRA)</td>
+<td>already in SRA</td>
+</tr>
+<tr>
+<td>Per-sample count matrices from Cell Ranger (<code>filtered_feature_bc_matrix</code>)</td>
+<td>after Cell Ranger&#x27;s cell calling, <strong>before</strong> your QC filter</td>
+<td>yes, the usual &quot;processed data&quot;</td>
+<td><code>$DATA/cellranger_full/&lt;sample&gt;/outs/</code> (these are in GEO for this study)</td>
+</tr>
+<tr>
+<td>A table of every cell you kept: sample, condition, QC numbers, cluster, cell type, UMAP coordinates</td>
+<td><strong>after</strong> your QC</td>
+<td>yes: it lets others repeat your analysis exactly</td>
+<td><code>../tables/s2_cell_metadata.csv</code></td>
+</tr>
+<tr>
+<td>Raw count matrix of only the cells you kept</td>
+<td>after your QC</td>
+<td>often (or the full object, e.g. <code>.rds</code>)</td>
+<td>Part 6.2, optional</td>
+</tr>
+<tr>
+<td>Normalized or Harmony-corrected values</td>
+<td>after</td>
+<td>optional; can be remade from raw counts</td>
+<td>not exported</td>
+</tr>
+</tbody>
+</table></div>
+<p>Run Part 6.1: it writes <code>../tables/s2_cell_metadata.csv</code> (small). Part 6.2 writes the raw counts of the analysed cells in the same 3-file format as Cell Ranger (<code>matrix.mtx.gz</code>, <code>features.tsv.gz</code>, <code>barcodes.tsv.gz</code>). It can be about 1 GB, and the course storage is small, so it only runs if you set <code>EXPORT_MATRIX &lt;- TRUE</code>; you do not need it for this course.</p>
+<p><strong>Question 10.</strong> Why share the per-sample matrices from <strong>before</strong> your QC filter, together with the list of cells you kept, instead of only the filtered data?</p>
+<details>
+<summary>Answer</summary>
+<p>Others can then see what you removed and why, try their own QC thresholds, and still repeat your exact analysis with your list of kept cells. If you share only filtered data, the removed cells are gone and nobody can check your QC decisions.</p>
+</details>
+<h3 id="running-it-as-a-job-instead">Running it as a job instead</h3>
+<p>As in Session 1, you can run the whole script as a job with <code>sbatch s2_01_cells_to_cell_types_job.sh</code>, but only <strong>after</strong> you filled in <code>cluster_annotation.csv</code> (the script needs it in Part 5). Today, run it in RStudio: you need to look at the plots before you can name the clusters.</p>
+<hr>
+<h2 id="takeaways">Takeaways</h2>
+<p><strong>Three things to carry forward:</strong></p>
+<ol>
+<li>Remove samples and cells for a clear, written reason; never silently.</li>
+<li>Harmony corrects the low-dimensional picture (PCA), not the counts: use it for clusters and UMAP, use raw counts for differential expression.</li>
+<li>A cluster is a group of similar cells; a cell type is a name you give it from marker genes, and you must be able to justify it.</li>
+</ol>
+<h2 id="homework-before-session-3">Homework (before Session 3)</h2>
+<ul>
+<li>Finish Parts 1–6: save <code>../results/s2_annotated.rds</code> and <code>../tables/s2_cell_metadata.csv</code>.</li>
+<li>In your progress report: your sample rule (<code>MIN_CELLS</code>), the samples it removed and why; your cell QC thresholds; number of cells before and after; number of PCs; resolution; your cluster → cell type table with the marker genes that support each name.</li>
+<li>Bonus: try resolution 0.3 and 1.0. How do the clusters change? Does your cell-type annotation change?</li>
+</ul>
+          <nav class="lab-pager" aria-label="Lab sequence">
+            <a class="pager-prev" href="../week-08/Lab_scRNAseq_Session1_From_Reads_To_Counts.html"><span>Previous lab: Week 8, Session 1</span>scRNA-seq: From Reads To Counts</a>
+            <a class="pager-next" href="Lab_scRNAseq_Session3_From_Cell_Types_To_Disease_Differences.html"><span>Next lab: Week 9, Session 3</span>scRNA-seq: From Cell Types To Disease Differences</a>
+          </nav>
+        </article>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Applied Bioinformatics, Department of Biology, Tufts University.
+          Course policies, grading, and due dates are set by the official syllabus.
+        </p>
+        <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">Course repository on GitHub</a>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        var toc = document.querySelector(".toc-details");
+        if (toc && window.matchMedia("(max-width: 860px)").matches) toc.removeAttribute("open");
+      })();
+    </script>
+  </body>
+</html>

@@ -71,7 +71,7 @@ SCHEDULE = [
         "title": "Command line, HPC, and reproducible environments",
         "topics": (
             "Linux command line, text processing, Git/GitHub basics, HPC job submission with "
-            "SLURM, conda/mamba environments, containers, public databases, and dataset inspection."
+            "SLURM, environment modules, containers, public databases, and dataset inspection."
         ),
     },
     {

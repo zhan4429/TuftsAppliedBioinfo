@@ -63,9 +63,9 @@
 <h2 id="before-you-start">Before You Start</h2>
 <pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=4 \
   --mem=16G --time=03:00:00 --pty bash
-hostname
-
-export COURSE=/cluster/tufts/c27sp1bio0196
+hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=$COURSE/$USER
 export READS=$MYWORK/week-01/session-02/fetch/results/fastq
 

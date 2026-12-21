@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="scRNA-seq: From Reads To Counts for Applied Bioinformatics, Tufts University.">
+    <title>scRNA-seq: From Reads To Counts | Applied Bioinformatics</title>
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="../../assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../../styles.css">
+    <script src="../../assets/lab-code-copy.js" defer></script>
+  </head>
+  <body class="doc-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="institution-bar">
+      <div class="wrap">
+        <a href="https://www.tufts.edu">Tufts University</a>
+        <span>Department of Biology</span>
+      </div>
+    </div>
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a class="site-title" href="../../index.html">Applied Bioinformatics</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="../../index.html#labs">Schedule</a>
+          <a href="../../readings/index.html">Readings</a>
+          <a href="../../index.html#setup">Setup</a>
+          <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main class="lab-main wrap" id="main">
+      <div class="lab-shell">
+        <aside class="lab-toc" aria-label="Table of contents">
+          <a class="back-link" href="../../index.html#labs">Back to schedule</a>
+          <details class="toc-details" open>
+            <summary>On this page</summary>
+            <nav>
+            <a class="toc-level-3" href="#what-you-do-today-and-why">What you do today, and why</a>
+            <a class="toc-level-2" href="#before-you-start">Before You Start</a>
+            <a class="toc-level-3" href="#get-a-compute-node">Get a compute node</a>
+            <a class="toc-level-3" href="#set-the-paths">Set the paths</a>
+            <a class="toc-level-3" href="#copy-the-module-folder-first-time-only">Copy the module folder (first time only)</a>
+            <a class="toc-level-2" href="#the-study">The Study</a>
+            <a class="toc-level-2" href="#part-1-look-at-10x-reads-then-submit-cell-ranger">Part 1: Look At 10x Reads, Then Submit Cell Ranger</a>
+            <a class="toc-level-3" href="#1-1-two-reads-two-jobs">1.1 Two Reads, Two Jobs</a>
+            <a class="toc-level-3" href="#1-2-the-file-names-cell-ranger-expects">1.2 The File Names Cell Ranger Expects</a>
+            <a class="toc-level-3" href="#1-3-read-the-script-then-submit-cell-ranger-on-10-million-read-pairs">1.3 Read The Script, Then Submit Cell Ranger On 10 Million Read Pairs</a>
+            <a class="toc-level-2" href="#part-2-read-a-full-depth-web-summary">Part 2: Read A Full-Depth web_summary</a>
+            <a class="toc-level-2" href="#part-3-load-all-28-samples-into-r">Part 3: Load All 28 Samples Into R</a>
+            <a class="toc-level-2" href="#part-4-your-run-vs-the-full-depth-run">Part 4: Your Run vs The Full-Depth Run</a>
+            <a class="toc-level-2" href="#takeaways">Takeaways</a>
+            <a class="toc-level-2" href="#homework-before-session-2">Homework (before Session 2)</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="lab-article">
+          <header class="lab-hero">
+            <p class="lab-label">Week 8, Session 1</p>
+            <h1>scRNA-seq: From Reads To Counts</h1>
+          </header>
+          <blockquote>Today you turn raw 10x Genomics reads from human skin into a table of genes × cells. The skin comes from people with cutaneous lupus and from healthy people.</blockquote>
+<blockquote><strong>Read Part 1 first and submit Cell Ranger early.</strong> It runs for about 15 minutes while you do Parts 2 and 3.</blockquote>
+<h3 id="what-you-do-today-and-why">What you do today, and why</h3>
+<ol>
+<li><strong>Look at the raw reads</strong> (Part 1) to see how a 10x read pair records which cell and which molecule it came from.</li>
+<li><strong>Run Cell Ranger</strong> (Part 1) on a small part of one sample: it turns reads into a count table of genes × cells.</li>
+<li><strong>Read a Cell Ranger report</strong> (Part 2) for the full sample, to judge whether a sample is good.</li>
+<li><strong>Load all 28 samples into R</strong> (Part 3) and look at quality numbers per cell and per sample.</li>
+</ol>
+<p>Every single-cell RNA-seq analysis starts like this. If a sample has few cells, damaged cells or too little sequencing, every later result (clusters, cell types, differential expression) is affected. Checking the counts and the quality first is how you know the later results can be trusted.</p>
+<hr>
+<h2 id="before-you-start">Before You Start</h2>
+<h3 id="get-a-compute-node">Get a compute node</h3>
+<p>Do not work on a login node: it is shared by everyone and is not for analysis. Today you need a <strong>terminal</strong> (Parts 1, 2, 4) and <strong>R</strong> (Part 3).</p>
+<p><strong>For the terminal, choose one:</strong></p>
+<ul>
+<li><strong>VS Code in OnDemand:</strong> <a href="https://ondemand-prod.pax.tufts.edu/">https://ondemand-prod.pax.tufts.edu/</a> &gt; <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>; ask for <strong>4 cores, 16 GB memory, 3 hours</strong>, partition <code>batch</code>; <strong>Launch</strong>, then <strong>Connect to VS Code</strong>, then <strong>Terminal &gt; New Terminal</strong>.</li>
+<li><strong>Interactive terminal (srun)</strong>, from a terminal on the login node:</li>
+</ul>
+<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=4 \
+  --mem=16G --time=03:00:00 --pty bash</code></pre>
+<p>Check where you are:</p>
+<pre class="lab-code"><code class=" language-bash">hostname                      # must NOT say login-p0x</code></pre>
+<p><strong>For R (Part 3):</strong> start the <strong>RStudio</strong> app in OnDemand (<strong>Interactive Apps</strong> &gt; <strong>RStudio</strong>) with <strong>R version 4.6.2, 4 cores, 16 GB memory, 3 hours</strong>. In Part 3, R loads about 70,000 cells from 28 samples (about 8 GB of memory). You can start RStudio now so it is ready when you reach Part 3. (Part 3 explains another way to run R.) We use <strong>R 4.6.2</strong> with <strong>Seurat 5.5.0</strong> (in the RStudio app, choose R version 4.6.2; in a terminal or a job, use <code>module load r/4.6.2</code>).</p>
+<p>Your Cell Ranger run in Part 1 is a separate job (<code>sbatch</code>) with its own cores and memory, so it does not use these sessions.</p>
+<h3 id="set-the-paths">Set the paths</h3>
+<pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
+export MYWORK=$COURSE/$USER
+export SHARED=$COURSE/shared/wk8_9_scrnaseq
+export DATA=/cluster/tufts/workshop/applied_bi/data/wk8_9_scrnaseq
+export REF=/cluster/tufts/workshop/applied_bi/reference/cellranger/refdata-gex-GRCh38-2024-A
+export PROJ=$MYWORK/wk8_9_scrnaseq</code></pre>
+<p>What these lines do: <code>export NAME=path</code> saves a long path under a short name. After this, <code>$DATA</code> means <code>/cluster/tufts/workshop/applied_bi/data/wk8_9_scrnaseq</code>, so you type less and make fewer typing mistakes, and everyone in class uses exactly the same paths.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Name</th>
+<th>Where</th>
+<th>What is there</th>
+<th>You can</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>COURSE</code></td>
+<td>course storage</td>
+<td>the course folder</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>MYWORK</code></td>
+<td><code>$COURSE/&lt;your_utln&gt;</code></td>
+<td>your own folder</td>
+<td>read and write</td>
+</tr>
+<tr>
+<td><code>SHARED</code></td>
+<td>course storage</td>
+<td>the module template (scripts, sample sheet)</td>
+<td>read, copy once</td>
+</tr>
+<tr>
+<td><code>DATA</code></td>
+<td>workshop storage</td>
+<td>the large files: full FASTQs of 3 samples (<code>raw_fastq/</code>), the 10-million-read subsample (<code>student_fastq/</code>), Cell Ranger results of all 28 samples (<code>cellranger_full/</code>)</td>
+<td>read only</td>
+</tr>
+<tr>
+<td><code>REF</code></td>
+<td>workshop storage</td>
+<td>the Cell Ranger human reference</td>
+<td>read only</td>
+</tr>
+<tr>
+<td><code>PROJ</code></td>
+<td><code>$MYWORK/wk8_9_scrnaseq</code></td>
+<td>your copy of the module folder; all your work for Weeks 8–9</td>
+<td>read and write</td>
+</tr>
+</tbody>
+</table></div>
+<p>The names last only in this terminal. If you open a new terminal or a new session, run the <code>export</code> lines again.</p>
+<h3 id="copy-the-module-folder-first-time-only">Copy the module folder (first time only)</h3>
+<pre class="lab-code"><code class=" language-bash">cp -r $SHARED/student_template $PROJ
+cd $PROJ/scripts
+ls ..</code></pre>
+<p>Your folder <code>$PROJ</code> has <code>scripts/</code>, <code>logs/</code>, <code>results/</code>, <code>figures/</code>, <code>tables/</code>, <code>metadata/</code> and <code>genesets/</code>. The scripts for today are already written; you read them, run them and look at the results. This folder becomes your GitHub repository for this module.</p>
+<p><strong>The large data are already on the cluster.</strong> The FASTQ files, the Cell Ranger reference and the Cell Ranger results are in shared folders (<code>$DATA</code>, <code>$REF</code>). One sample is tens of GB, so do not download or copy them; your scripts read them from these paths.</p>
+<hr>
+<h2 id="the-study">The Study</h2>
+<p>We use the data of Billi et al. 2022, <em>Sci Transl Med</em> (<a href="https://doi.org/10.1126/scitranslmed.abn2263">paper</a>, GEO <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE186476">GSE186476</a>).</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Group</th>
+<th>People</th>
+<th>Samples</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Healthy skin</td>
+<td>14 healthy people</td>
+<td>14</td>
+</tr>
+<tr>
+<td>Lupus, lesional skin (the rash)</td>
+<td>7 patients</td>
+<td>7</td>
+</tr>
+<tr>
+<td>Lupus, non-lesional skin (normal-looking skin, buttock)</td>
+<td>the same 7 patients</td>
+<td>7</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each sample is one 10x Chromium 3′ v3 library, sequenced on an Illumina NovaSeq (150 bp paired-end).</p>
+<p><strong>What is a 10x Chromium 3′ v3 library?</strong> The Chromium instrument puts single cells into tiny oil droplets, each with one gel bead. Every bead carries millions of short DNA primers with the same <strong>cell barcode</strong> (unique to that bead), a random <strong>UMI</strong> for each molecule, and a poly(dT) tail that catches the poly(A) end of mRNA. Inside the droplet, the RNA of one cell is copied into cDNA that carries the cell&#x27;s barcode, so after all droplets are pooled and sequenced, each read can be traced back to its cell. &quot;3′&quot; means the reads come from the 3′ end of each mRNA, and &quot;v3&quot; is the version of the chemistry. Details: <a href="https://assets.ctfassets.net/an68im79xiti/4tjk4KvXzTWgTs8f3tvUjq/2259891d68c53693e753e1b45e42de2d/CG000183_ChromiumSingleCell3__v3_UG_Rev_C.pdf">10x Chromium Single Cell 3′ v3 User Guide (CG000183)</a>.</p>
+<pre class="lab-code"><code class=" language-bash">column -s, -t ../metadata/samples.csv | head</code></pre>
+<p><strong>Question 1.</strong> Why is &quot;lesional vs non-lesional skin from the same patient&quot; a stronger comparison than &quot;lupus skin vs healthy skin&quot;?</p>
+<details>
+<summary>Answer</summary>
+<p>Lesional and non-lesional skin come from the same person, so age, sex, genetics and treatment are the same in both. The difference between them is mostly the disease in the skin. Lupus and healthy samples come from different people (and here also from different body sites), so many other things differ too.</p>
+</details>
+<hr>
+<h2 id="part-1-look-at-10x-reads-then-submit-cell-ranger">Part 1: Look At 10x Reads, Then Submit Cell Ranger</h2>
+<h3 id="1-1-two-reads-two-jobs">1.1 Two Reads, Two Jobs</h3>
+<p>In 10x 3′ v3 data each DNA fragment gives two reads:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Read</th>
+<th>Length here</th>
+<th>Contains</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td>150 bp</td>
+<td><strong>cell barcode</strong> (bases 1–16) + <strong>UMI</strong> (bases 17–28), then the poly(dT) tail and a bit of the mRNA end (bases 29–150, ignored)</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>150 bp</td>
+<td>the <strong>cDNA</strong>: the part of the RNA that tells us the gene</td>
+</tr>
+</tbody>
+</table></div>
+<p>Why is R1 150 bp if only 28 bases matter? 10x recommends sequencing R1 for only 28 cycles. This lab sequenced both reads for 150 cycles. After base 28, R1 reads into the poly(dT) part of the bead primer (a long run of T) and then into the very end of the mRNA. These bases carry no cell or molecule information and are low quality after the T run, so Cell Ranger uses only bases 1–28 of R1 and ignores the rest.</p>
+<pre class="lab-code"><code class=" language-bash">bash s1_01_look_at_reads.sh</code></pre>
+<p>The script shows the size of the full FASTQ files for the 3 samples we kept (one healthy, one lesional, one non-lesional: <code>$DATA/raw_fastq/Healthy_D02</code>, <code>Lupus-Les_D6</code>, <code>Lupus-NonLes_D6</code>), then for today&#x27;s subsample: <code>seqkit stats</code>, the first read of R1 and R2, and R1 cut into barcode | UMI | rest.</p>
+<p><strong>Question 2.</strong> Which read tells you which cell a molecule came from, and which read tells you the gene?</p>
+<details>
+<summary>Answer</summary>
+<p>R1: its first 16 bases are the cell barcode (the same for all molecules from one cell). R2 is mapped to the genome to find the gene.</p>
+</details>
+<p><strong>Question 3.</strong> Two reads in one cell have the same barcode, the same UMI and map to the same gene. How many RNA molecules do they count as, and why?</p>
+<details>
+<summary>Answer</summary>
+<p>One. The UMI is a random tag added to each RNA molecule before PCR. Reads with the same barcode, UMI and gene are PCR copies of one molecule, so Cell Ranger counts them once.</p>
+</details>
+<h3 id="1-2-the-file-names-cell-ranger-expects">1.2 The File Names Cell Ranger Expects</h3>
+<p>Cell Ranger finds a sample&#x27;s FASTQ files by their names. Each name has fixed parts, separated by <code>_</code>:</p>
+<pre class="lab-code"><code class=" language-text">Lupus-NonLes_D6_S1_L001_R1_001.fastq.gz</code></pre>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Part</th>
+<th>In this file</th>
+<th>Meaning</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>sample name</td>
+<td><code>Lupus-NonLes_D6</code></td>
+<td>the name you choose for the sample</td>
+</tr>
+<tr>
+<td><code>S1</code></td>
+<td>sample number</td>
+<td>from the sequencer&#x27;s sample sheet</td>
+</tr>
+<tr>
+<td><code>L001</code></td>
+<td>lane 1</td>
+<td>which lane of the flow cell</td>
+</tr>
+<tr>
+<td><code>R1</code> / <code>R2</code></td>
+<td>read 1 / read 2</td>
+<td>barcode + UMI / cDNA</td>
+</tr>
+<tr>
+<td><code>001</code></td>
+<td>file part</td>
+<td>always <code>001</code> here</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the Cell Ranger command:</p>
+<ul>
+<li><code>--fastqs=&lt;folder&gt;</code> says <strong>where</strong> the files are.</li>
+<li><code>--sample=Lupus-NonLes_D6</code> says <strong>which</strong> files to use: all files in that folder whose name <strong>starts with</strong> <code>Lupus-NonLes_D6_</code>. Here that is the R1 and the R2 file of this sample.</li>
+</ul>
+<p><strong>Do the names have to follow this pattern?</strong> For Cell Ranger, yes. It looks for files named <code>&lt;sample&gt;_S&lt;number&gt;_L&lt;lane&gt;_R1_001.fastq.gz</code> (and <code>R2</code>). Names like <code>sample1_R1.fq</code> / <code>sample1_R2.fq</code> or <code>sample1_1.fq</code> / <code>sample1_2.fq</code> do <strong>not</strong> work: Cell Ranger stops with an error that it found no FASTQ files. The pattern comes from Illumina&#x27;s software, which writes files this way, so data straight from a sequencing core usually has the right names.</p>
+<p>Data downloaded from SRA has other names (for example <code>SRR16553237_1.fastq</code>), so you rename the files to the pattern first; the instructor did that for you. If you do not want to rename or copy large files, a link with the right name also works (<code>ln -s SRR16553237_1.fastq.gz Lupus-NonLes_D6_S1_L001_R1_001.fastq.gz</code>). Other single-cell tools (for example STARsolo or alevin-fry) accept any file names, because you give them the R1 and R2 files directly.</p>
+<blockquote><strong>The reference.</strong> It is already downloaded for you in a shared folder. Cell Ranger needs two things to know which gene a read comes from: the genome sequence, and a map of where the genes are on the genome. 10x Genomics makes this package for human and shares it for free. We use <code>refdata-gex-GRCh38-2024-A</code>: the human genome GRCh38 with GENCODE v44 genes. 10x kept protein-coding genes, long non-coding RNAs, and immune receptor genes, and removed most pseudogenes, because pseudogenes look almost the same as real genes and make reads hard to place. Everyone uses the same folder (<code>$REF</code>); you only give its path to Cell Ranger with <code>--transcriptome</code>.</blockquote>
+<p><strong>Question 4.</strong> Why must all 28 samples be counted with the same reference?</p>
+<details>
+<summary>Answer</summary>
+<p>The reference decides which genes exist and which reads count for each gene. With different references, a gene could have a different name, ID or length in each sample, and differences between samples could come from the reference, not from biology.</p>
+</details>
+<h3 id="1-3-read-the-script-then-submit-cell-ranger-on-10-million-read-pairs">1.3 Read The Script, Then Submit Cell Ranger On 10 Million Read Pairs</h3>
+<p>We use <strong>Lupus-NonLes_D6</strong> (non-lesional skin of patient 6). The full sample has 39 million read pairs. <strong>In class we use only the first 10 million, to save time</strong>: the run finishes in about 15 minutes instead of several hours. You will run Cell Ranger on the <strong>full</strong> sample in the homework.</p>
+<p><strong>Read the script first (5 minutes).</strong></p>
+<pre class="lab-code"><code class=" language-bash">cat s1_02_cellranger_subsample.sh</code></pre>
+<p>Read it line by line. Then be ready to explain to your neighbour (or to the class):</p>
+<ul>
+<li>What do the <code>#SBATCH</code> lines ask for (cores, memory, time), and where do the log files go?</li>
+<li>Which paths are <strong>shared</strong> (read only) and which are <strong>your own</strong>?</li>
+<li>What does each Cell Ranger option do (<code>--id</code>, <code>--transcriptome</code>, <code>--fastqs</code>, <code>--sample</code>, <code>--create-bam</code>)?</li>
+<li>What do the lines after <code>cellranger count</code> do, and why delete <code>SC_RNA_COUNTER_CS</code>?</li>
+</ul>
+<p>Write down any line you do not understand; we go through these together before you submit.</p>
+<p><strong>Submit:</strong></p>
+<pre class="lab-code"><code class=" language-bash">sbatch s1_02_cellranger_subsample.sh
+squeue -u $USER</code></pre>
+<p><strong>Checkpoint 1.</strong> Your Cell Ranger job is running (<code>squeue</code> shows <code>R</code>).</p>
+<hr>
+<h2 id="part-2-read-a-full-depth-web-summary">Part 2: Read A Full-Depth web_summary</h2>
+<p>While your job runs, look at the result of the <strong>full</strong> sample (all 39 million read pairs), made by the instructor:</p>
+<pre class="lab-code"><code class=" language-text">$DATA/cellranger_full/Lupus-NonLes_D6/outs/web_summary.html</code></pre>
+<p>OnDemand cannot show this report correctly, so <strong>download it and open it in your web browser</strong>:</p>
+<ol>
+<li>In OnDemand, open <strong>Files</strong>, click <strong>Go To…</strong>, and paste <code>/cluster/tufts/workshop/applied_bi/data/wk8_9_scrnaseq/cellranger_full/Lupus-NonLes_D6/outs</code>.</li>
+<li>Select <code>web_summary.html</code> and click <strong>Download</strong>.</li>
+<li>Open the downloaded file on your computer with a web browser (Chrome, Firefox, Safari). It is one file and works offline.</li>
+</ol>
+<p>Write down: estimated number of cells, mean reads per cell, median genes per cell, median UMI counts per cell, fraction of reads in cells, sequencing saturation. Look at the top of the report too: Cell Ranger shows warnings there if something looks wrong.</p>
+<details>
+<summary>Check your numbers</summary>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Metric</th>
+<th>Lupus-NonLes_D6, full run</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Number of reads (read pairs)</td>
+<td>39,205,904</td>
+</tr>
+<tr>
+<td>Estimated number of cells</td>
+<td>1,276</td>
+</tr>
+<tr>
+<td>Mean reads per cell</td>
+<td>30,726</td>
+</tr>
+<tr>
+<td>Median UMI counts per cell</td>
+<td>7,611</td>
+</tr>
+<tr>
+<td>Median genes per cell</td>
+<td>2,794</td>
+</tr>
+<tr>
+<td>Total genes detected</td>
+<td>27,537</td>
+</tr>
+<tr>
+<td>Fraction reads in cells</td>
+<td>85.1%</td>
+</tr>
+<tr>
+<td>Sequencing saturation</td>
+<td>48.6%</td>
+</tr>
+<tr>
+<td>Valid barcodes</td>
+<td>97.5%</td>
+</tr>
+<tr>
+<td>Reads mapped confidently to genome</td>
+<td>89.4%</td>
+</tr>
+<tr>
+<td>… to exonic / intronic / intergenic regions</td>
+<td>48.3% / 28.2% / 12.9%</td>
+</tr>
+<tr>
+<td>Reads mapped confidently to transcriptome</td>
+<td>67.7%</td>
+</tr>
+<tr>
+<td>Chemistry (detected)</td>
+<td>Single Cell 3′ v3</td>
+</tr>
+<tr>
+<td>Include introns</td>
+<td>True</td>
+</tr>
+<tr>
+<td>Warnings</td>
+<td>none</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cell Ranger 9.0.0, reference GRCh38-2024-A.</p>
+</details>
+<p><strong>Where the reads go.</strong> About 89% of reads map confidently to the genome. Reads in <strong>exons</strong> (48%) and, because &quot;Include introns&quot; is on, reads in <strong>introns</strong> (28%) of a gene on the correct strand are counted for that gene. Reads in <strong>intergenic</strong> regions (13%, between genes) are not counted. In total about two thirds of all reads (68%, &quot;mapped confidently to transcriptome&quot;) become UMI counts. Without introns, much less would be counted: introns hold more than a quarter of the reads here.</p>
+<p><strong>Question 5.</strong> Look at the barcode rank plot. What is on the left part of the curve, and what is on the right part?</p>
+<details>
+<summary>Answer</summary>
+<p>Each point is a barcode, sorted by number of UMIs. On the left are barcodes with many UMIs: droplets with a cell. After the steep drop are barcodes with few UMIs: empty droplets that caught only free-floating RNA (&quot;ambient RNA&quot;). Cell Ranger calls the barcodes before the drop as cells.</p>
+</details>
+<p><strong>Question 6.</strong> Sequencing saturation is 48.6%. What does that mean, and would more sequencing find many new molecules?</p>
+<details>
+<summary>Answer</summary>
+<p>Sequencing saturation is the fraction of reads that came from a molecule (barcode + UMI + gene) that was already seen, that is, PCR copies. Here about half of the reads (49%) were copies and the other half found a new molecule. More sequencing would still find many new molecules, but fewer per extra read: doubling the reads would add less than double the UMIs. At very high saturation (90% or more), extra sequencing is mostly wasted.</p>
+</details>
+<p><strong>Question 7.</strong> This sample has 1,276 cells and 30,726 reads per cell. The lesional skin of the same patient (Lupus-Les_D6) was sequenced to a similar total (47 million read pairs) but has only 336 cells and 139,848 reads per cell. Why are the reads per cell so different, and which sample is more useful for the analysis?</p>
+<details>
+<summary>Answer</summary>
+<p>Mean reads per cell = all reads ÷ number of cells. Both libraries got a similar number of reads, but the lesional sample captured about four times fewer cells, so each of its cells got about four times more reads. Lupus-NonLes_D6 is closer to what 10x recommends (at least about 20,000 reads per cell) and gives more cells, so it adds more to cell types and proportions. The lesional sample&#x27;s few cells are measured very deeply, but 336 cells may miss rare cell types. Skin is hard to dissociate into single cells, so cell numbers vary a lot between skin samples; in this study most have 700–7,900 cells.</p>
+</details>
+<hr>
+<h2 id="part-3-load-all-28-samples-into-r">Part 3: Load All 28 Samples Into R</h2>
+<p><strong>Two ways to run R on the cluster:</strong></p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th></th>
+<th><strong>RStudio app in OnDemand (recommended for beginners)</strong></th>
+<th><strong>R job from the terminal (VS Code or srun)</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<td>How</td>
+<td>open the script in RStudio, run it line by line (Ctrl+Enter / Cmd+Enter)</td>
+<td><code>sbatch</code> a job that runs <code>Rscript s1_03_load_and_qc.R</code></td>
+</tr>
+<tr>
+<td>You see</td>
+<td>each result, table and plot right after each line</td>
+<td>nothing until the job ends; only the log file</td>
+</tr>
+<tr>
+<td>Errors</td>
+<td>you see the line that failed and can fix it and rerun that line</td>
+<td>the job stops; you read the log, fix, and run everything again</td>
+</tr>
+<tr>
+<td>Good for</td>
+<td>learning, checking, debugging</td>
+<td>long scripts that already work</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use RStudio today. Running R as a job is useful later, once your script works and takes a long time.</p>
+<p><strong>Why two files: an R script and a &quot;submit&quot; script?</strong> The R script (<code>s1_03_load_and_qc.R</code>) says <em>what to analyse</em>. But on the cluster, heavy work must run on a compute node, and you get one for a job that runs on its own by giving SLURM a job script (<code>sbatch</code>). The submit script (<code>s1_03_load_and_qc_job.sh</code>) says <em>how to run it</em>:</p>
+<ul>
+<li><strong>which resources to reserve:</strong> the <code>#SBATCH</code> lines ask for cores, memory and time; without them you get the small default, which is too little for 70,000 cells;</li>
+<li><strong>where messages go:</strong> <code>--output</code> and <code>--error</code> save what R prints, so you can read it after the job ends;</li>
+<li><strong>which software to load:</strong> <code>module load r/4.6.2</code> makes sure R is available in the job, so it works the same no matter what was loaded in your terminal;</li>
+<li><strong>what to run:</strong> <code>Rscript s1_03_load_and_qc.R</code>.</li>
+</ul>
+<p><code>sbatch</code> is made for shell scripts like this one; the usual way to run R in a job is a small shell script that calls <code>Rscript</code>. Keeping the two apart also means the same R script works in both ways: line by line in RStudio, or as a job. This is the same pattern as the Cell Ranger script: SLURM lines on top, then the command.</p>
+<p>How to run it as a job (from a terminal, in your scripts folder):</p>
+<pre class="lab-code"><code class=" language-bash">cat s1_03_load_and_qc_job.sh          # loads R (module load r/4.6.2) and runs: Rscript s1_03_load_and_qc.R
+sbatch s1_03_load_and_qc_job.sh
+squeue -u $USER
+# when the job is finished:
+cat ../logs/s1_qc_R_&lt;jobid&gt;.out       # what R printed
+cat ../logs/s1_qc_R_&lt;jobid&gt;.err       # errors and warnings
+ls ../figures ../tables ../results</code></pre>
+<p><code>Rscript</code> runs the whole R script from top to bottom without RStudio. The job must be submitted from the <code>scripts</code> folder, because the R script finds its files with paths like <code>../metadata</code>.</p>
+<p>Open RStudio (OnDemand), set the working directory to your scripts folder, and open <code>s1_03_load_and_qc.R</code>.</p>
+<p><strong>Read the script first (5 minutes),</strong> as you did for the Cell Ranger script. Be ready to explain:</p>
+<ul>
+<li>Where does the script read the data from, and where does it write its outputs?</li>
+<li>What happens inside the <code>for</code> loop for each sample?</li>
+<li>Why do we add <code>sample</code>, <code>condition</code> and <code>patient</code> to every cell?</li>
+<li>What does <code>merge(..., add.cell.ids = ...)</code> do, and why are cell IDs needed?</li>
+</ul>
+<p>Write down any line you do not understand; we go through these together. Then run the script <strong>step by step</strong> (one section at a time) and look at each result.</p>
+<pre class="lab-code"><code class=" language-r">setwd(&quot;/cluster/tufts/c27sp1bio0196/&lt;your_utln&gt;/wk8_9_scrnaseq/scripts&quot;)</code></pre>
+<p>The script reads each sample&#x27;s <code>filtered_feature_bc_matrix</code> from the shared folder, adds the sample, condition and patient to every cell, merges all samples, and calculates three QC numbers per cell:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>QC number</th>
+<th>Meaning</th>
+<th>Problem if</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>nCount_RNA</code></td>
+<td>UMIs (molecules) in the cell</td>
+<td>very low: empty or broken cell; very high: maybe two cells (doublet)</td>
+</tr>
+<tr>
+<td><code>nFeature_RNA</code></td>
+<td>genes detected</td>
+<td>very low: poor cell</td>
+</tr>
+<tr>
+<td><code>percent.mt</code></td>
+<td>% of UMIs from mitochondrial genes</td>
+<td>high: damaged or dying cell</td>
+</tr>
+</tbody>
+</table></div>
+<p>Outputs: <code>../figures/s1_qc_violin.png</code>, <code>../tables/s1_cells_per_sample.csv</code>, <code>../results/s1_merged_raw.rds</code>.</p>
+<p><strong>Question 8.</strong> Healthy<em>D13 has only 111 cells, while most samples have 1,000–4,000. Download its report (<code>$DATA/cellranger_full/Healthy_D13/outs/web_summary.html</code>) and compare it with Lupus-NonLes</em>D6. What went wrong with this sample, and should we use it?</p>
+<details>
+<summary>Answer</summary>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Metric</th>
+<th>Healthy_D13</th>
+<th>Lupus-NonLes_D6</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Read pairs</td>
+<td>183,534,093</td>
+<td>39,205,904</td>
+</tr>
+<tr>
+<td>Estimated cells</td>
+<td>111</td>
+<td>1,276</td>
+</tr>
+<tr>
+<td>Mean reads per cell</td>
+<td>1,653,460</td>
+<td>30,726</td>
+</tr>
+<tr>
+<td>Median UMI counts per cell</td>
+<td>2,595</td>
+<td>7,611</td>
+</tr>
+<tr>
+<td>Median genes per cell</td>
+<td>1,204</td>
+<td>2,794</td>
+</tr>
+<tr>
+<td>Sequencing saturation</td>
+<td>98.4%</td>
+<td>48.6%</td>
+</tr>
+<tr>
+<td>Reads mapped confidently to transcriptome</td>
+<td>55.2%</td>
+<td>67.7%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The library was sequenced very deeply (184 million read pairs, the most of all samples), but it contained very few cells and very few different RNA molecules. Saturation is 98.4%: almost every read is a copy of a molecule already seen, so more sequencing would not help. Even with 1.6 million reads per cell, the median cell has only 2,595 UMIs and 1,204 genes, fewer than in Lupus-NonLes_D6 with 50 times fewer reads per cell. In the barcode rank plot there is no clear group of many high-UMI barcodes: only about 60 barcodes have more than 2,000 UMIs.</p>
+<p>The problem happened before sequencing: few cells were captured (for example poor dissociation of the skin, few or many dead cells loaded) and/or little RNA per cell. Cell Ranger shows no warning, so you must look at the numbers yourself. A sample like this adds very few cells and can distort per-sample results (for example, proportions computed from 111 cells are not reliable). It is reasonable to flag it and decide in QC whether to keep or remove it, and to report that decision.</p>
+</details>
+<p><strong>Checkpoint 3.</strong> You have <code>s1_qc_violin.png</code> and <code>s1_merged_raw.rds</code>.</p>
+<hr>
+<h2 id="part-4-your-run-vs-the-full-depth-run">Part 4: Your Run vs The Full-Depth Run</h2>
+<p>When your job is finished:</p>
+<pre class="lab-code"><code class=" language-bash">cat ../logs/cellranger_&lt;jobid&gt;.out | tail -5
+cat ../results/cellranger_subsample/Lupus-NonLes_D6/outs/metrics_summary.csv</code></pre>
+<p>Compare with the full run in Part 2.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th></th>
+<th>10 M read pairs (you)</th>
+<th>39 M read pairs (full)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Estimated cells</td>
+<td>1,177</td>
+<td>1,276</td>
+</tr>
+<tr>
+<td>Mean reads per cell</td>
+<td>8,496</td>
+<td>30,726</td>
+</tr>
+<tr>
+<td>Median UMI counts per cell</td>
+<td>3,156</td>
+<td>7,611</td>
+</tr>
+<tr>
+<td>Median genes per cell</td>
+<td>1,616</td>
+<td>2,794</td>
+</tr>
+<tr>
+<td>Sequencing saturation</td>
+<td>20.3%</td>
+<td>48.6%</td>
+</tr>
+<tr>
+<td>Fraction reads in cells</td>
+<td>84.4%</td>
+<td>85.1%</td>
+</tr>
+<tr>
+<td>Total genes detected</td>
+<td>24,723</td>
+<td>27,537</td>
+</tr>
+</tbody>
+</table></div>
+<p>(Your numbers should be the same or very close: everyone ran the same reads.)</p>
+<p><strong>Question 9.</strong> Which numbers changed most with less sequencing, and which changed little? Why?</p>
+<details>
+<summary>Answer</summary>
+<p>With about a quarter of the reads (10 M instead of 39 M):</p>
+<ul>
+<li><strong>Changed little:</strong> estimated cells (1,177 vs 1,276, −8%), fraction of reads in cells (84% vs 85%) and total genes detected (24,723 vs 27,537). The same droplets contain cells, so Cell Ranger finds almost the same cells; a few cells with little RNA fall below the cell-calling cut-off.</li>
+<li><strong>Changed a lot:</strong> reads per cell (8,496 vs 30,726), median UMIs per cell (3,156 vs 7,611, −59%) and median genes per cell (1,616 vs 2,794, −42%). Fewer reads means fewer molecules are sampled from each cell, so lowly expressed genes are missed.</li>
+<li><strong>Saturation</strong> dropped from 48.6% to 20.3%: with fewer reads, most reads still find a new molecule.</li>
+</ul>
+<p>UMIs went down less than reads (−59% vs −74%), because at higher depth more reads are copies. Sequencing depth mostly changes how well each cell is measured, not how many cells there are.</p>
+</details>
+<blockquote><strong>Why we did not all run the full data.</strong> One sample of this study is 40–160 GB as uncompressed FASTQ; all 28 samples are about 0.9 TB even when compressed. The instructor counted every sample once with Cell Ranger, and the whole class uses those results. Keep large data compressed, do not copy it, and delete what you can download again.</blockquote>
+<hr>
+<h2 id="takeaways">Takeaways</h2>
+<p><strong>Three things to carry forward:</strong></p>
+<ol>
+<li>R1 tells you the cell (barcode) and the molecule (UMI); R2 tells you the gene.</li>
+<li>Cell Ranger turns reads into a genes × cells count table; the reference decides which genes exist.</li>
+<li>Check QC per sample before analysis: cells, genes per cell, and mitochondrial %.</li>
+</ol>
+<h2 id="homework-before-session-2">Homework (before Session 2)</h2>
+<ul>
+<li><strong>Run Cell Ranger on one full sample.</strong> Full FASTQs are kept for 3 samples in <code>$DATA/raw_fastq/</code>. Choose one and write its name in <code>SAMPLE=</code> in the script:</li>
+</ul>
+<p>| Sample | Condition | Read pairs | Note | |---|---|---|---| | <code>Lupus-NonLes_D6</code> | non-lesional | 39 million | same sample as in class; shortest run | | <code>Lupus-Les_D6</code> | lesional | 47 million | same patient as Lupus-NonLes_D6; only 336 cells | | <code>Healthy_D02</code> | healthy | 118 million | longest run |</p>
+<pre class="lab-code"><code class=" language-bash">cat s1_04_cellranger_full.sh      # read it: what is different from s1_02?
+sbatch s1_04_cellranger_full.sh</code></pre>
+<p>It takes several hours, so submit it early. <strong>Always start early and plan ahead:</strong> if the whole class submits large jobs at the same time, jobs wait in the queue, and cores, memory and cluster availability (for example maintenance) may limit when your job runs. A job submitted the night before the deadline may not finish in time. When it is done, compare your <code>metrics_summary.csv</code> with the instructor&#x27;s full run of the same sample (<code>$DATA/cellranger_full/&lt;sample&gt;/outs/</code>): do your numbers match? If you chose Lupus-NonLes_D6, also compare with your 10-million-read run from class.</p>
+<ul>
+<li>Finish Part 3 and look at <code>s1_qc_violin.png</code> for all 28 samples.</li>
+<li>Choose QC thresholds (minimum genes, minimum UMIs, maximum <code>percent.mt</code>) and explain your choice. The paper used: at least 500 UMIs, at least 100 genes, at most 10% mitochondrial. Note: our Cell Ranger also counts intronic reads, so our numbers per cell are higher than in the paper.</li>
+<li>Write the paths of your figures in your progress report.</li>
+</ul>
+          <nav class="lab-pager" aria-label="Lab sequence">
+            <a class="pager-prev" href="../week-04/Lab_Week04_Session2_Variant_Calling.html"><span>Previous lab: Week 4, Session 2</span>Variant Calling</a>
+            <a class="pager-next" href="../week-09/Lab_scRNAseq_Session2_From_Cells_To_Cell_Types.html"><span>Next lab: Week 9, Session 2</span>scRNA-seq: From Cells To Cell Types</a>
+          </nav>
+        </article>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Applied Bioinformatics, Department of Biology, Tufts University.
+          Course policies, grading, and due dates are set by the official syllabus.
+        </p>
+        <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">Course repository on GitHub</a>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        var toc = document.querySelector(".toc-details");
+        if (toc && window.matchMedia("(max-width: 860px)").matches) toc.removeAttribute("open");
+      })();
+    </script>
+  </body>
+</html>

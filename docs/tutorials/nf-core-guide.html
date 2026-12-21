@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="nf-core fundamentals on the Tufts HPC for Applied Bioinformatics, Tufts University.">
+    <title>nf-core fundamentals on the Tufts HPC | Applied Bioinformatics</title>
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="../assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../styles.css">
+    <script src="../assets/lab-code-copy.js" defer></script>
+  </head>
+  <body class="doc-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="institution-bar">
+      <div class="wrap">
+        <a href="https://www.tufts.edu">Tufts University</a>
+        <span>Department of Biology</span>
+      </div>
+    </div>
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a class="site-title" href="../index.html">Applied Bioinformatics</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="../index.html#labs">Schedule</a>
+          <a href="../readings/index.html">Readings</a>
+          <a href="../index.html#setup">Setup</a>
+          <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main class="lab-main wrap" id="main">
+      <div class="lab-shell">
+        <aside class="lab-toc" aria-label="Table of contents">
+          <a class="back-link" href="../index.html#setup">Back to setup and tutorials</a>
+          <details class="toc-details" open>
+            <summary>On this page</summary>
+            <nav>
+            <a class="toc-level-2" href="#1-understand-the-main-components">1. Understand the main components</a>
+            <a class="toc-level-3" href="#find-your-way-around-a-pipeline-repository">Find your way around a pipeline repository</a>
+            <a class="toc-level-2" href="#2-prepare-your-workspace">2. Prepare your workspace</a>
+            <a class="toc-level-3" href="#where-container-images-are-kept">Where container images are kept</a>
+            <a class="toc-level-3" href="#read-a-launch-command">Read a launch command</a>
+            <a class="toc-level-2" href="#3-two-ways-to-run-on-the-tufts-hpc">3. Two ways to run on the Tufts HPC</a>
+            <a class="toc-level-3" href="#a-the-tufts-profile">A. The Tufts profile</a>
+            <a class="toc-level-3" href="#b-one-allocation-with-singularity">B. One allocation, with Singularity</a>
+            <a class="toc-level-2" href="#4-check-results-and-resume">4. Check results and resume</a>
+            <a class="toc-level-3" href="#resuming-and-the-cleanup-rule">Resuming, and the cleanup rule</a>
+            <a class="toc-level-3" href="#when-a-task-fails">When a task fails</a>
+            <a class="toc-level-2" href="#5-adjust-a-step-s-resources">5. Adjust a step&#x27;s resources</a>
+            <a class="toc-level-3" href="#example-star-align-in-nf-core-rnaseq-3-27-0">Example: STAR_ALIGN in nf-core/rnaseq 3.27.0</a>
+            <a class="toc-level-3" href="#how-task-attempt-changes-requests-on-a-retry">How * task.attempt changes requests on a retry</a>
+            <a class="toc-level-3" href="#override-by-label-or-by-process-name">Override by label or by process name</a>
+            <a class="toc-level-2" href="#6-reference-genomes-the-tufts-igenomes-copy">6. Reference genomes: the Tufts iGenomes copy</a>
+            <a class="toc-level-2" href="#7-steps-that-need-a-gpu">7. Steps that need a GPU</a>
+            <a class="toc-level-2" href="#8-prepare-inputs-for-a-real-analysis">8. Prepare inputs for a real analysis</a>
+            <a class="toc-level-3" href="#the-samplesheet">The samplesheet</a>
+            <a class="toc-level-3" href="#the-reference">The reference</a>
+            <a class="toc-level-3" href="#the-run-script">The run script</a>
+            <a class="toc-level-2" href="#after-the-guide">After the guide</a>
+            <a class="toc-level-3" href="#ask-for-help">Ask for help</a>
+            <a class="toc-level-3" href="#useful-links">Useful links</a>
+            </nav>
+          </details>
+        </aside>
+        <article class="lab-article">
+          <header class="lab-hero">
+            <p class="lab-label">Tutorial</p>
+            <h1>nf-core fundamentals on the Tufts HPC</h1>
+          </header>
+          <p>Run a ready-made bioinformatics pipeline on the Tufts HPC cluster.</p>
+<blockquote>In the <a href="nextflow-guide.md">Nextflow guide</a> you connected processes and channels yourself. <strong>nf-core provides ready-made pipelines built with Nextflow.</strong> You choose a pipeline, provide your inputs, and let Nextflow run the analysis. This guide is for Applied Bioinformatics students and for anyone using the Tufts HPC.</blockquote>
+<hr>
+<h2 id="1-understand-the-main-components">1. Understand the main components</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Component</th>
+<th>What it does</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><strong>Nextflow</strong></td>
+<td>Runs the workflow and tracks completed tasks</td>
+</tr>
+<tr>
+<td><strong>nf-core</strong></td>
+<td>Community-maintained, peer-reviewed bioinformatics pipelines</td>
+</tr>
+<tr>
+<td><strong>Slurm</strong></td>
+<td>Schedules tasks on the cluster</td>
+</tr>
+<tr>
+<td><strong>Singularity</strong></td>
+<td>Runs each pipeline step inside a container, so you install nothing</td>
+</tr>
+<tr>
+<td><strong>Institutional profile</strong></td>
+<td>The Tufts settings: <code>-profile tufts</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Your own pipelines in the Nextflow guide used environment modules. nf-core pipelines bring their own software as containers instead: each step names the exact image it was tested with, and Singularity runs it. You only need the <code>nextflow</code> and <code>singularity</code> modules.</p>
+<p>Choose a pipeline for your question at <a href="https://nf-co.re/pipelines">nf-co.re/pipelines</a>, and read the documentation <strong>for the release you will run</strong>. Pipelines this course uses:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Pipeline</th>
+<th>Release</th>
+<th>Used for</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><a href="https://nf-co.re/demo">nf-core/demo</a></td>
+<td>1.2.0</td>
+<td>This guide: a small, fast first run</td>
+</tr>
+<tr>
+<td><a href="https://nf-co.re/fetchngs">nf-core/fetchngs</a></td>
+<td>1.13.0</td>
+<td>Downloading public data (Week 1)</td>
+</tr>
+<tr>
+<td><a href="https://nf-co.re/rnaseq">nf-core/rnaseq</a></td>
+<td>3.27.0</td>
+<td>RNA-seq: QC, alignment, quantification</td>
+</tr>
+<tr>
+<td><a href="https://nf-co.re/sarek">nf-core/sarek</a></td>
+<td>3.12.0</td>
+<td>Variant calling (Week 4 homework)</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four need <strong>Nextflow 25.10.4 or later</strong>.</p>
+<h3 id="find-your-way-around-a-pipeline-repository">Find your way around a pipeline repository</h3>
+<p>Open the <a href="https://github.com/nf-core/rnaseq">nf-core/rnaseq repository</a>. These are the places to look when you want to understand or adjust a pipeline:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>File or folder</th>
+<th>What it is for</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>README.md</code> and <code>docs/</code></td>
+<td>Overview, input requirements, usage, and a description of every output</td>
+</tr>
+<tr>
+<td><code>main.nf</code></td>
+<td>The entry point that starts the workflow</td>
+</tr>
+<tr>
+<td><code>nextflow.config</code></td>
+<td>Default parameters, profiles, and links to the other configuration files</td>
+</tr>
+<tr>
+<td><code>nextflow_schema.json</code></td>
+<td>Every parameter, with its description and the values it accepts</td>
+</tr>
+<tr>
+<td><code>conf/base.config</code></td>
+<td>Default CPU, memory and time requests, grouped by process label</td>
+</tr>
+<tr>
+<td><code>conf/modules/</code></td>
+<td>Settings for particular steps, such as STAR&#x27;s arguments</td>
+</tr>
+<tr>
+<td><code>workflows/</code>, <code>subworkflows/</code></td>
+<td>How the steps connect; subworkflows group related steps</td>
+</tr>
+<tr>
+<td><code>modules/nf-core/</code></td>
+<td>Shared tool modules, such as STAR and FastQC, used across many pipelines</td>
+</tr>
+<tr>
+<td><code>modules/local/</code></td>
+<td>Steps written for this pipeline only</td>
+</tr>
+</tbody>
+</table></div>
+<p>On GitHub, use the branch and tag menu to select the release you run with <code>-r</code>. Files and settings change between releases.</p>
+<hr>
+<h2 id="2-prepare-your-workspace">2. Prepare your workspace</h2>
+<p>Choose a working directory:</p>
+<pre class="lab-code"><code class=" language-bash"># Applied Bioinformatics students:
+export COURSE=/cluster/tufts/c27sp1bio0196
+export NFCORE=&quot;$COURSE/$USER/nf-core-guide&quot;
+
+# Other Tufts HPC users: a directory in your lab&#x27;s storage instead, for example
+# export NFCORE=/cluster/tufts/&lt;your_lab&gt;/$USER/nf-core-guide
+
+mkdir -p &quot;$NFCORE/logs&quot; &amp;&amp; cd &quot;$NFCORE&quot;</code></pre>
+<p>Load the software and check the version:</p>
+<pre class="lab-code"><code class=" language-bash">module purge
+module load nextflow singularity
+nextflow -version          # 25.10.4 or later
+singularity --version</code></pre>
+<h3 id="where-container-images-are-kept">Where container images are kept</h3>
+<p>Pipelines download two kinds of files: the pipeline code, which is small, and the container images its steps run in. Images are large, and the same image is reused by many runs and many pipelines, so keep one cache for all of them. Nextflow uses the folder named by <code>NXF_SINGULARITY_CACHEDIR</code>. Every run script in this guide sets it inside the script, as the labs do, so a job never depends on the shell it was submitted from:</p>
+<pre class="lab-code"><code class=" language-bash"># Applied Bioinformatics students: the cache the labs use
+export NXF_SINGULARITY_CACHEDIR=&quot;/cluster/tufts/c27sp1bio0196/$USER/.singularity_cache&quot;
+
+# Other Tufts HPC users: a folder in your lab&#x27;s storage instead, for example
+# export NXF_SINGULARITY_CACHEDIR=/cluster/tufts/&lt;your_lab&gt;/$USER/.singularity_cache</code></pre>
+<p>Course students: this is the cache Week 1&#x27;s Lab 2 and the later labs use, so images downloaded there are reused. Other users: change that line in each script.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Contents</th>
+<th>Location</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Pipeline code</td>
+<td><code>~/.nextflow/assets/nf-core/&lt;pipeline&gt;/</code></td>
+</tr>
+<tr>
+<td>Container images, all pipelines</td>
+<td><code>$NXF_SINGULARITY_CACHEDIR</code></td>
+</tr>
+<tr>
+<td>Task files and final outputs</td>
+<td><code>work/</code> and <code>results/</code> in your run directory</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first run of a pipeline is slow while it downloads; later runs reuse the downloads. If the cache is deleted, images are simply downloaded again.</p>
+<h3 id="read-a-launch-command">Read a launch command</h3>
+<pre class="lab-code"><code class=" language-bash">nextflow run nf-core/demo -r 1.2.0 \
+  -profile test,tufts \
+  --outdir results</code></pre>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>nf-core/demo</code></td>
+<td>The pipeline; Nextflow fetches it from GitHub</td>
+</tr>
+<tr>
+<td><code>-r 1.2.0</code></td>
+<td>Run exactly this release. Always pin one.</td>
+</tr>
+<tr>
+<td><code>-profile test,tufts</code></td>
+<td>Use the pipeline&#x27;s test data, and the Tufts cluster settings</td>
+</tr>
+<tr>
+<td><code>--outdir results</code></td>
+<td>Write final results here</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>One dash</strong> for Nextflow&#x27;s options (<code>-r</code>, <code>-profile</code>, <code>-resume</code>, <code>-c</code>). <strong>Two dashes</strong> for the pipeline&#x27;s parameters (<code>--input</code>, <code>--outdir</code>). Profiles combine left to right, separated by commas, with no spaces.</p>
+<p><code>test</code> makes the pipeline use its own small example inputs. For your own analysis, drop <code>test</code> and supply the required inputs (section 8).</p>
+<hr>
+<h2 id="3-two-ways-to-run-on-the-tufts-hpc">3. Two ways to run on the Tufts HPC</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th></th>
+<th><strong>A. <code>-profile tufts</code></strong></th>
+<th><strong>B. <code>-profile singularity</code>, one allocation</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Where tasks run</td>
+<td>Each task is its own Slurm job</td>
+<td>All tasks share one Slurm job</td>
+</tr>
+<tr>
+<td>Your job script requests</td>
+<td>A small job for the Nextflow manager</td>
+<td>Enough for the largest task, plus overhead</td>
+</tr>
+<tr>
+<td>Good for</td>
+<td>Real analyses with many or large tasks</td>
+<td>Small runs; when the queue is busy; teaching labs</td>
+</tr>
+<tr>
+<td><code>work/</code> after success</td>
+<td><strong>Deleted automatically</strong></td>
+<td>Kept</td>
+</tr>
+</tbody>
+</table></div>
+<p>Both use Singularity containers. Week 1&#x27;s Lab 2 used route B for nf-core/fetchngs.</p>
+<h3 id="a-the-tufts-profile">A. The Tufts profile</h3>
+<p><code>-profile tufts</code> loads the Tufts settings from <a href="https://github.com/nf-core/configs/blob/master/conf/tufts.config">nf-core/configs</a>. It sets:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Setting</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Executor</td>
+<td><code>slurm</code>: every task becomes its own Slurm job</td>
+</tr>
+<tr>
+<td>Partition</td>
+<td><code>batch</code>; change it with <code>--partition &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td>GPU steps</td>
+<td>Steps labelled <code>process_gpu</code> go to the <code>gpu</code> partition (section 7)</td>
+</tr>
+<tr>
+<td>Largest request allowed per task</td>
+<td>64 CPUs, 500 GB, 168 hours; larger requests are reduced to these</td>
+</tr>
+<tr>
+<td>Concurrent task jobs</td>
+<td>At most 16, submitted no faster than one per ten seconds</td>
+</tr>
+<tr>
+<td>Containers</td>
+<td>Singularity, enabled automatically</td>
+</tr>
+<tr>
+<td>Reports</td>
+<td>Execution report, timeline, trace and pipeline diagram</td>
+</tr>
+<tr>
+<td><strong>Cleanup</strong></td>
+<td><strong><code>work/</code> is deleted when a run succeeds</strong>; keep it with <code>--disable_cleanup true</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Save this as <code>run_demo_tufts.sh</code>:</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; run_demo_tufts.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+#SBATCH --job-name=nfcore-demo
+#SBATCH --partition=batch
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
+#SBATCH --time=04:00:00
+#SBATCH --output=logs/%x_%j.out
+
+set -euo pipefail
+module purge
+module load nextflow singularity
+export NXF_OPTS=&#x27;-Xms512m -Xmx2g&#x27;
+
+# Container cache: the one the labs use. Other Tufts users: a folder in your lab&#x27;s storage.
+export NXF_SINGULARITY_CACHEDIR=&quot;/cluster/tufts/c27sp1bio0196/$USER/.singularity_cache&quot;
+mkdir -p &quot;$NXF_SINGULARITY_CACHEDIR&quot;
+
+nextflow run nf-core/demo -r 1.2.0 \
+  -profile test,tufts \
+  --outdir &quot;$PWD/results&quot;
+EOF
+
+sbatch run_demo_tufts.sh
+squeue -u &quot;$USER&quot;</code></pre>
+<p>The job runs only the <strong>Nextflow manager</strong>, so it needs little CPU or memory. Its tasks appear in <code>squeue</code> as separate jobs, each with its own request. The manager must keep running until the pipeline finishes, so give it a time limit that covers the whole run, including queueing.</p>
+<p>The script sets the container cache itself, as the labs do, so the job does not depend on the shell you submit from.</p>
+<h3 id="b-one-allocation-with-singularity">B. One allocation, with Singularity</h3>
+<p>Here everything runs inside the job itself, using Nextflow&#x27;s <code>local</code> executor. Write a small configuration that tells the pipeline how much of the job it may use:</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; local.config &lt;&lt;&#x27;EOF&#x27;
+process {
+    executor       = &#x27;local&#x27;
+    resourceLimits = [cpus: 4, memory: 12.GB, time: 4.h]
+}
+executor {
+    cpus   = 4
+    memory = 12.GB
+}
+EOF</code></pre>
+<p><code>resourceLimits</code> caps any single task; <code>executor.cpus</code> and <code>memory</code> cap all running tasks together. Both are needed: without them, the pipeline&#x27;s default requests can exceed your job, and a per-task limit alone does not stop several tasks from overfilling it. Keep them below the job&#x27;s request, which leaves room for Nextflow itself.</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; run_demo_local.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+#SBATCH --job-name=nfcore-demo-local
+#SBATCH --partition=batch
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=16G
+#SBATCH --time=04:00:00
+#SBATCH --output=logs/%x_%j.out
+
+set -euo pipefail
+module purge
+module load nextflow singularity
+export NXF_OPTS=&#x27;-Xms512m -Xmx2g&#x27;
+
+# Container cache: the one the labs use. Other Tufts users: a folder in your lab&#x27;s storage.
+export NXF_SINGULARITY_CACHEDIR=&quot;/cluster/tufts/c27sp1bio0196/$USER/.singularity_cache&quot;
+mkdir -p &quot;$NXF_SINGULARITY_CACHEDIR&quot;
+
+nextflow run nf-core/demo -r 1.2.0 \
+  -profile test,singularity \
+  -c local.config \
+  --outdir &quot;$PWD/results_local&quot;
+EOF
+
+sbatch run_demo_local.sh</code></pre>
+<p><strong>For real analyses, size the job to the work.</strong> With route B, the job must hold the most demanding task and anything running beside it. With route A, the manager&#x27;s size does not matter: requesting more CPUs for the manager does not give STAR more CPUs.</p>
+<hr>
+<h2 id="4-check-results-and-resume">4. Check results and resume</h2>
+<p>In your run directory:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>File or folder</th>
+<th>What to check</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>logs/&lt;job&gt;_&lt;id&gt;.out</code></td>
+<td>Progress, and the first error if something failed</td>
+</tr>
+<tr>
+<td><code>results/multiqc/</code></td>
+<td>The MultiQC report: open this first</td>
+</tr>
+<tr>
+<td><code>results/pipeline_info/</code></td>
+<td>Execution report, timeline and trace: what ran, how long, how much memory</td>
+</tr>
+<tr>
+<td><code>work/</code></td>
+<td>Task folders (deleted after success with <code>-profile tufts</code>)</td>
+</tr>
+<tr>
+<td><code>.nextflow.log</code></td>
+<td>Full detail when a run fails</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>results/pipeline_info/</code> is worth a look on every run. Its execution report shows each task&#x27;s peak memory and CPU use, which is exactly the evidence you need for section 5.</p>
+<h3 id="resuming-and-the-cleanup-rule">Resuming, and the cleanup rule</h3>
+<p>Add <code>-resume</code> to the <code>nextflow run</code> line and resubmit. Nextflow reuses every unchanged task that finished, and reruns the rest. Keep the same run directory: resume needs both <code>.nextflow/</code> and <code>work/</code>.</p>
+<p><strong>With <code>-profile tufts</code>, a run that succeeds deletes its <code>work/</code> directory.</strong> That saves a lot of space, and it is safe because your results are published. But it means:</p>
+<ul>
+<li><code>-resume</code> rescues a run that <strong>failed</strong>, because a failed run&#x27;s <code>work/</code> is kept.</li>
+<li>After a run <strong>succeeds</strong>, <code>-resume</code> has nothing to reuse: change one parameter and every step runs again.</li>
+<li>While you are still adjusting parameters, or need to inspect intermediate files, add <code>--disable_cleanup true</code>.</li>
+</ul>
+<p>In the Nextflow guide you deleted <code>work/</code> by hand with <code>nextflow clean</code> and watched <code>-resume</code> rerun everything. This is the same thing, done for you.</p>
+<h3 id="when-a-task-fails">When a task fails</h3>
+<p>The log names the failed process and its work directory. In that directory, <code>.command.err</code> and <code>.command.log</code> hold the tool&#x27;s own error, and <code>.command.sh</code> the exact command. Two common causes on a cluster:</p>
+<ul>
+<li><strong>Exit code 137, or the job ran out of memory:</strong> the step needs more memory than its default (section 5).</li>
+<li><strong>Exit code 140, or the task hit its time limit:</strong> the step needs more time.</li>
+</ul>
+<p>nf-core pipelines retry many such failures once with a larger request, so a single failed attempt is not always a problem.</p>
+<hr>
+<h2 id="5-adjust-a-step-s-resources">5. Adjust a step&#x27;s resources</h2>
+<p>The Tufts profile handles the cluster; the pipeline supplies each step&#x27;s CPU, memory and time. If a step runs out of memory or time, find its defaults and override them in your own <code>custom.config</code>. Never edit the pipeline&#x27;s files.</p>
+<h3 id="example-star-align-in-nf-core-rnaseq-3-27-0">Example: STAR_ALIGN in nf-core/rnaseq 3.27.0</h3>
+<p>Open <a href="https://github.com/nf-core/rnaseq/blob/3.27.0/modules/nf-core/star/align/main.nf"> 0 </a>. Near the top is the process name and its label:</p>
+<pre class="lab-code"><code class=" language-groovy">process STAR_ALIGN {
+    label &#x27;process_high&#x27;
+    // ...
+}</code></pre>
+<p>Then open <a href="https://github.com/nf-core/rnaseq/blob/3.27.0/conf/base.config"> 0 </a> and find that label:</p>
+<pre class="lab-code"><code class=" language-groovy">withLabel:process_high {
+    cpus   = { 12    * task.attempt }
+    memory = { 72.GB * task.attempt }
+    time   = { 16.h  * task.attempt }
+}</code></pre>
+<p>The path is always the same: <strong>process definition → its label → that label&#x27;s settings in <code>conf/base.config</code>.</strong> STAR&#x27;s own arguments live separately, in <a href="https://github.com/nf-core/rnaseq/blob/3.27.0/conf/modules/align_star.config"> 1 </a>.</p>
+<h3 id="how-task-attempt-changes-requests-on-a-retry">How <code>* task.attempt</code> changes requests on a retry</h3>
+<p><code>task.attempt</code> is 1 the first time a task runs and goes up each time Nextflow retries it, so each retry asks for more:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Attempt</th>
+<th>CPUs</th>
+<th>Memory</th>
+<th>Time limit</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>1: first try</td>
+<td>12</td>
+<td>72 GB</td>
+<td>16 hours</td>
+</tr>
+<tr>
+<td>2: first retry</td>
+<td>24</td>
+<td>144 GB</td>
+<td>32 hours</td>
+</tr>
+<tr>
+<td>3: second retry</td>
+<td>36</td>
+<td>216 GB</td>
+<td>48 hours</td>
+</tr>
+</tbody>
+</table></div>
+<p>A retry happens only when the error policy allows it. In rnaseq 3.27.0:</p>
+<pre class="lab-code"><code class=" language-groovy">errorStrategy = { task.exitStatus in ((130..145) + 104 + (175..177)) ? &#x27;retry&#x27; : &#x27;finish&#x27; }
+maxRetries    = 1</code></pre>
+<p>Only those exit codes, which include running out of memory or time, trigger a retry, and <code>maxRetries = 1</code> allows one, so two attempts in total. On the Tufts cluster every request is also capped at 64 CPUs, 500 GB and 168 hours, whatever the attempt.</p>
+<p><code>task.attempt</code> counts retries of one task inside one run. Launching the whole pipeline again does not make it 2.</p>
+<h3 id="override-by-label-or-by-process-name">Override by label or by process name</h3>
+<p>Save this as <code>custom.config</code> in your run directory, and keep only the block you need:</p>
+<pre class="lab-code"><code class=" language-bash">cat &gt; custom.config &lt;&lt;&#x27;EOF&#x27;
+process {
+    // Every step labelled process_high: bigger requests, still growing on retry.
+    withLabel: &#x27;process_high&#x27; {
+        cpus   = { 16    * task.attempt }
+        memory = { 96.GB * task.attempt }
+        time   = { 24.h  * task.attempt }
+    }
+
+    // One particular step, by its process name: fixed requests.
+    withName: &#x27;STAR_ALIGN&#x27; {
+        cpus   = 24
+        memory = 128.GB
+        time   = 24.h
+    }
+}
+EOF</code></pre>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Selector</th>
+<th>Effect of this example</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>withLabel</code></td>
+<td>Every <code>process_high</code> step starts at 16 CPUs, 96 GB and 24 hours, and scales on retry</td>
+</tr>
+<tr>
+<td><code>withName</code></td>
+<td>STAR alignment asks for 24 CPUs, 128 GB and 24 hours, the same on every attempt</td>
+</tr>
+</tbody>
+</table></div>
+<p>If you keep both, <code>withName</code> wins for STAR. Add <code>-c custom.config</code> to the <code>nextflow run</code> line to apply it.</p>
+<p><strong>These numbers are examples for rnaseq on a large genome, not recommendations.</strong> Base your requests on the execution report in <code>results/pipeline_info/</code>: it shows what each step actually used.</p>
+<hr>
+<h2 id="6-reference-genomes-the-tufts-igenomes-copy">6. Reference genomes: the Tufts iGenomes copy</h2>
+<p>Many nf-core pipelines accept <code>--genome &lt;name&gt;</code> for a standard reference instead of your own FASTA and annotation files. The Tufts profile points those names at a copy on the cluster, <code>/cluster/tufts/biocontainers/datasets/igenomes/</code>, so nothing is downloaded. See what is there:</p>
+<pre class="lab-code"><code class=" language-bash">ls /cluster/tufts/biocontainers/datasets/igenomes/
+ls /cluster/tufts/biocontainers/datasets/igenomes/Saccharomyces_cerevisiae/Ensembl/</code></pre>
+<p>For example, the yeast genome this course uses is <code>--genome R64-1-1</code> in nf-core/rnaseq.</p>
+<p><strong>iGenomes annotations are old.</strong> They are convenient for practice and for checking that a pipeline runs, but for an analysis you will report, download a current FASTA and GTF from the same source and release, such as Ensembl, and pass them with <code>--fasta</code> and <code>--gtf</code> (section 8).</p>
+<hr>
+<h2 id="7-steps-that-need-a-gpu">7. Steps that need a GPU</h2>
+<p>A few pipelines have GPU-accelerated steps, such as Parabricks-based alignment. The Tufts profile sends any step labelled <code>process_gpu</code> to the <code>gpu</code> partition with one GPU, so you run the pipeline as usual:</p>
+<pre class="lab-code"><code class=" language-bash">nextflow run &lt;pipeline&gt; -profile tufts ...
+nextflow run &lt;pipeline&gt; -profile tufts --gpu_partition &lt;name&gt; ...    # a different GPU partition</code></pre>
+<p>Whether any step uses a GPU depends on the pipeline and its options. Most nf-core pipelines run on CPUs only.</p>
+<hr>
+<h2 id="8-prepare-inputs-for-a-real-analysis">8. Prepare inputs for a real analysis</h2>
+<p>The <code>test</code> profile supplies its own inputs; for your data you supply them. Here is a paired-end <strong>nf-core/rnaseq 3.27.0</strong> example; the <a href="https://nf-co.re/rnaseq/3.27.0/docs/usage/">rnaseq usage page</a> has the details.</p>
+<h3 id="the-samplesheet">The samplesheet</h3>
+<p>Each sample&#x27;s R1 and R2 files go on one row, and each biological replicate is its own sample. Save a plain CSV file, <code>samplesheet.csv</code>:</p>
+<pre class="lab-code"><code class=" language-csv">sample,fastq_1,fastq_2,strandedness
+control_rep1,/full/path/to/control_rep1_R1.fastq.gz,/full/path/to/control_rep1_R2.fastq.gz,auto
+treated_rep1,/full/path/to/treated_rep1_R1.fastq.gz,/full/path/to/treated_rep1_R2.fastq.gz,auto</code></pre>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Column</th>
+<th>What to provide</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>sample</code></td>
+<td>A name without spaces; each biological replicate separately</td>
+</tr>
+<tr>
+<td><code>fastq_1</code></td>
+<td>The full path to the sample&#x27;s R1 file</td>
+</tr>
+<tr>
+<td><code>fastq_2</code></td>
+<td>The full path to its R2 file; empty for single-end reads</td>
+</tr>
+<tr>
+<td><code>strandedness</code></td>
+<td><code>forward</code>, <code>reverse</code> or <code>unstranded</code> if you know it from the library kit; <code>auto</code> lets the pipeline infer it</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep the header exactly as shown. The <a href="https://github.com/nf-core/rnaseq/blob/3.27.0/assets/schema_input.json">samplesheet schema</a> lists every accepted value.</p>
+<p><strong>From public data, let nf-core/fetchngs write it.</strong> Add <code>--nf_core_pipeline rnaseq</code> when you download with fetchngs, and it writes <code>results/samplesheet/samplesheet.csv</code> in exactly this format, with full paths and <code>strandedness</code> set to <code>auto</code>.</p>
+<h3 id="the-reference">The reference</h3>
+<p>For alignment with STAR and quantification with Salmon, provide a genome FASTA and a matching GTF annotation: the same assembly, ideally the same source and release. The pipeline builds the indexes it needs from them.</p>
+<h3 id="the-run-script">The run script</h3>
+<pre class="lab-code"><code class=" language-bash">cat &gt; run_rnaseq.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+#SBATCH --job-name=rnaseq
+#SBATCH --partition=batch
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
+#SBATCH --time=2-00:00:00
+#SBATCH --output=logs/%x_%j.out
+
+set -euo pipefail
+module purge
+module load nextflow singularity
+export NXF_OPTS=&#x27;-Xms512m -Xmx2g&#x27;
+
+# Container cache: the one the labs use. Other Tufts users: a folder in your lab&#x27;s storage.
+export NXF_SINGULARITY_CACHEDIR=&quot;/cluster/tufts/c27sp1bio0196/$USER/.singularity_cache&quot;
+mkdir -p &quot;$NXF_SINGULARITY_CACHEDIR&quot;
+
+nextflow run nf-core/rnaseq -r 3.27.0 \
+  -profile tufts \
+  --input samplesheet.csv \
+  --fasta /full/path/to/genome.fa.gz \
+  --gtf /full/path/to/genes.gtf.gz \
+  --aligner star_salmon \
+  --outdir &quot;$PWD/results&quot; \
+  -resume
+EOF
+
+sbatch run_rnaseq.sh</code></pre>
+<p><code>--aligner star_salmon</code> selects STAR alignment with Salmon quantification. Add <code>-c custom.config</code> to apply resource overrides from section 5, and <code>--disable_cleanup true</code> while you are still adjusting parameters.</p>
+<p>The manager job has two days so that it outlives every task&#x27;s time in the queue; adjust that to your analysis. Copy final results to backed-up storage when the run finishes.</p>
+<hr>
+<h2 id="after-the-guide">After the guide</h2>
+<h3 id="ask-for-help">Ask for help</h3>
+<p>Join the <a href="https://nf-co.re/join">nf-core Slack</a> and ask in your pipeline&#x27;s channel, such as <code>#rnaseq</code>, or in <code>#help</code>. Include the pipeline and its release, your Nextflow version, the profile, the full launch command, and the error message. Remove sensitive sample information before sharing logs.</p>
+<p>For accounts, storage, partitions or the scheduler, contact <a href="https://it.tufts.edu/high-performance-computing">Tufts Research Technology</a>.</p>
+<h3 id="useful-links">Useful links</h3>
+<ul>
+<li><a href="https://nf-co.re/pipelines">nf-core pipelines</a></li>
+<li><a href="https://github.com/nf-core/configs/blob/master/conf/tufts.config">Tufts institutional profile</a> and <a href="https://github.com/nf-core/configs/blob/master/docs/tufts.md">its documentation</a></li>
+<li><a href="https://nf-co.re/docs/usage/getting_started/introduction">nf-core usage documentation</a></li>
+<li><a href="nextflow-guide.md">Nextflow fundamentals on the Tufts HPC</a></li>
+</ul>
+        </article>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Applied Bioinformatics, Department of Biology, Tufts University.
+          Course policies, grading, and due dates are set by the official syllabus.
+        </p>
+        <a href="https://github.com/zhan4429/TuftsAppliedBioinfo">Course repository on GitHub</a>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        var toc = document.querySelector(".toc-details");
+        if (toc && window.matchMedia("(max-width: 860px)").matches) toc.removeAttribute("open");
+      })();
+    </script>
+  </body>
+</html>
