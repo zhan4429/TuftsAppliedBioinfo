@@ -63,10 +63,9 @@
 <blockquote><strong>Work through Part 1, then submit the denoising job as soon as you have chosen your truncation lengths.</strong> It runs while you answer the questions.</blockquote>
 <hr>
 <h2 id="before-you-start">Before You Start</h2>
-<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
-  --mem=32G --time=03:00:00 --pty bash
-hostname                      # must NOT say login-p0x</code></pre>
-<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<p>Start VS Code on a compute node, as in Week 1. In <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code>, <strong>8 cores, 32 GB memory, 3 hours</strong>, and click <strong>Launch</strong>. When the session is running, click <strong>Connect to VS Code</strong> and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). Run every command in this lab in that terminal.</p>
+<pre class="lab-code"><code class=" language-bash">hostname                      # must NOT say login-p0x</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that terminal:</p>
 <pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=&quot;$COURSE/$USER&quot;
 export SHARED=$COURSE/shared/wk10

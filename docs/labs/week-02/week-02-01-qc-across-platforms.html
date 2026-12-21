@@ -94,10 +94,8 @@
 </table></div>
 <p><strong>The Illumina run contains RNA-seq reads; the other three contain genomic reads.</strong> These are separate datasets with different BioSample records, rather than a controlled experiment sequencing the same sample on four platforms. Differences in QC reports can reflect platform, library type, sample preparation, and read processing. Use the metadata when interpreting the plots; a difference between files does not establish a platform effect.</p>
 <h2 id="before-you-start">Before You Start</h2>
-<p>Get a compute node. This lab runs real tools and does not belong on a login node.</p>
-<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=4 \
-  --mem=16G --time=03:00:00 --pty bash
-hostname</code></pre>
+<p>Start VS Code on a compute node, as in Week 1. In <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code>, <strong>4 cores, 16 GB memory, 3 hours</strong>, and click <strong>Launch</strong>. When the session is running, click <strong>Connect to VS Code</strong> and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). This lab runs real tools, which do not belong on a login node: run every command in that terminal.</p>
+<pre class="lab-code"><code class=" language-bash">hostname</code></pre>
 <p>Set your paths:</p>
 <pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=$COURSE/$USER

@@ -21,12 +21,12 @@ setup worked before moving on.
 You need a GitHub account. If you do not have one, create it at <https://github.com>.
 You may use whichever email you prefer; it does not have to be your Tufts address.
 
-Open a terminal on Pax:
-
-- OnDemand: <https://ondemand-prod.pax.tufts.edu/> > **Clusters > Tufts HPC Shell Access**
-- SSH: `ssh your_utln@login-prod.pax.tufts.edu`
-
-Everything in this guide is light and safe to run on a login node.
+Open a terminal on Pax the same way as in the labs. If you are in a lab, use its VS Code
+terminal. Otherwise, in [OnDemand](https://ondemand-prod.pax.tufts.edu/), open
+**Interactive Apps** > **VS Code**, request partition `batch` with **2 cores, 8 GB
+memory, 2 hours**, and click **Launch**. When the session is running, click **Connect to
+VS Code** and open a terminal from the menu (**☰** > **Terminal** > **New Terminal**).
+Everything in this guide is light, so a small session like this is plenty.
 
 ### One exception to the `$MYWORK` rule
 
@@ -251,7 +251,7 @@ Then connect your Pax directory to that GitHub repository. Replace `YOURUSERNAME
 `appbio-hw` as needed:
 
 ```bash
-export COURSE=/cluster/tufts/bio_appbio
+export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=$COURSE/$USER
 
 cd "$MYWORK/appbio-hw"

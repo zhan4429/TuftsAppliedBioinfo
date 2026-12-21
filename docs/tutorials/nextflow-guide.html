@@ -129,7 +129,7 @@
 <p>Nextflow and Snakemake both run HPC workflows with containers or modules. Nextflow connects processes through channels in a Groovy-based language; Snakemake connects rules through input and output files in Python. This course uses Nextflow, because the nf-core pipelines are built on it.</p>
 <hr>
 <h2 id="prepare-your-workspace">Prepare your workspace</h2>
-<p>Everything runs on compute nodes through <code>sbatch</code>. The login node is only for editing files and submitting jobs.</p>
+<p>Work in a terminal on a compute node. As in the course labs, start VS Code from Open OnDemand: in <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code>, <strong>2 cores, 8 GB memory, 2 hours</strong>, click <strong>Launch</strong>, then <strong>Connect to VS Code</strong>, and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). Run every command in this guide in that terminal. The pipelines themselves run as batch jobs submitted with <code>sbatch</code>, so they keep going after your VS Code session ends.</p>
 <p>Choose a working directory:</p>
 <pre class="lab-code"><code class=" language-bash"># Applied Bioinformatics students:
 export COURSE=/cluster/tufts/c27sp1bio0196
@@ -144,7 +144,7 @@ mkdir -p &quot;$NFDIR/logs&quot; &amp;&amp; cd &quot;$NFDIR&quot;</code></pre>
 nextflow -version</code></pre>
 <p>The nf-core pipelines used in this course need <strong>Nextflow 25.10.4 or later</strong>. If the default module is older, <code>module avail nextflow</code> lists the versions installed; load a newer one by name.</p>
 <h3 id="download-the-example-data">Download the example data</h3>
-<p><code>setup.sh</code> downloads eleven small FASTQ files from the nf-core test datasets, at a fixed revision so everyone gets identical files, and checks each one. A small download like this is fine on the login node.</p>
+<p><code>setup.sh</code> downloads eleven small FASTQ files from the nf-core test datasets, at a fixed revision so everyone gets identical files, and checks each one. A small download like this can run directly in the terminal.</p>
 <pre class="lab-code"><code class=" language-bash">cat &gt; setup.sh &lt;&lt;&#x27;EOF&#x27;
 #!/bin/bash
 set -euo pipefail
@@ -653,9 +653,8 @@ nextflow log last -f name,status,exit,workdir</code></pre>
 </tr>
 </tbody>
 </table></div>
-<p>To debug a tool by hand, start an interactive job and run the task&#x27;s own script from its directory:</p>
-<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8G --time=01:00:00 --pty bash
-cd work/local/ab/cdef12...        # the workdir from the error or from nextflow log
+<p>To debug a tool by hand, run the task&#x27;s own script from its directory in your VS Code terminal, which is already on a compute node. The session needs at least the memory the task asked for; if it has less, start a larger one first:</p>
+<pre class="lab-code"><code class=" language-bash">cd work/local/ab/cdef12...        # the workdir from the error or from nextflow log
 bash .command.run</code></pre>
 <h3 id="one-dash-or-two">One dash or two?</h3>
 <p><strong>One dash</strong> for Nextflow&#x27;s own options: <code>-resume</code>, <code>-profile</code>, <code>-c</code>, <code>-r</code>, <code>-w</code>. <strong>Two dashes</strong> for the pipeline&#x27;s parameters: <code>--fastq_dir</code>, <code>--outdir</code>. <code>--resume</code> is not the resume option; Nextflow would treat it as a pipeline parameter and ignore it.</p>

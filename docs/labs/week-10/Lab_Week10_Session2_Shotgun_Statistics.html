@@ -62,10 +62,9 @@
           <blockquote>You will run nf-core/taxprofiler from Open OnDemand to find out who is in six stool metagenomes. In class you prepare the inputs and launch the run. After class you read what it produced, then look at the same results for the whole cohort.</blockquote>
 <hr>
 <h2 id="before-you-start">Before You Start</h2>
-<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=2 \
-  --mem=8G --time=03:00:00 --pty bash
-hostname</code></pre>
-<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<p>Start VS Code on a compute node, as in Week 1. In <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code>, <strong>2 cores, 8 GB memory, 3 hours</strong>, and click <strong>Launch</strong>. When the session is running, click <strong>Connect to VS Code</strong> and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). Run every command in this lab in that terminal.</p>
+<pre class="lab-code"><code class=" language-bash">hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that terminal:</p>
 <pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=&quot;$COURSE/$USER&quot;
 export SHARED=$COURSE/shared/wk10
@@ -82,7 +81,7 @@ ls $D</code></pre>
 <li><code>metadata.tsv</code>: each sample&#x27;s group (<code>CRC</code> or <code>control</code>) and recruitment site</li>
 <li><code>cohort/</code>: the results of the same pipeline run on all 55 samples, for Part 4</li>
 </ul>
-<p>You will launch the pipeline from an Open OnDemand app. The app turns the pipeline&#x27;s parameters into a form and submits the run as a job for you. Use the shell only to write the input files and, after class, to read the results.</p>
+<p>You will launch the pipeline from an Open OnDemand app. The app turns the pipeline&#x27;s parameters into a form and submits the run as a job for you. Use the terminal only to write the input files and, after class, to read the results.</p>
 <hr>
 <h2 id="nf-core-taxprofiler-who-is-there-and-how-much">nf-core/taxprofiler: Who Is There, And How Much?</h2>
 <p>A shotgun metagenome is the DNA of a whole sample, broken at random and sequenced: millions of short reads from hundreds of species, mixed together, with nothing to say which genome each read came from. <a href="https://nf-co.re/taxprofiler/2.0.1/">nf-core/taxprofiler</a> names the organisms in each sample and estimates their shares by comparing every read with a database built from reference genomes. It never joins reads together: each read is judged on its own.</p>
@@ -240,7 +239,7 @@ EOF</code></pre>
 <p><strong>Checkpoint 2.</strong> Everyone has a taxprofiler session queued or running. That is all for class time.</p>
 <hr>
 <h2 id="after-class-check-the-run">After Class: Check The Run</h2>
-<p>Get a compute node and set your paths again, as in <strong>Before You Start</strong>. A session card saying <strong>Completed</strong> does not prove the pipeline succeeded; Nextflow&#x27;s own record does:</p>
+<p>Start a VS Code session and set your paths again, as in <strong>Before You Start</strong>. A session card saying <strong>Completed</strong> does not prove the pipeline succeeded; Nextflow&#x27;s own record does:</p>
 <pre class="lab-code"><code class=" language-bash">module load nextflow
 cd $W/taxprofiler &amp;&amp; nextflow log
 cd $W</code></pre>

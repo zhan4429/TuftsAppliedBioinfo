@@ -61,10 +61,9 @@
 <blockquote><strong>In class:</strong> submit one job that aligns the RNA-seq, runs BRAKER3, then extracts the proteins, assigns their functions and writes them into annotated files (Part 1). It runs for hours, so everything after that is done after class: Part 2 needs only the alignment, which the job finishes first, and Part 3 needs the whole job to have finished.</blockquote>
 <hr>
 <h2 id="before-you-start">Before You Start</h2>
-<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
-  --mem=32G --time=03:00:00 --pty bash
-hostname</code></pre>
-<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<p>Start VS Code on a compute node, as in Week 1. In <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code>, <strong>8 cores, 32 GB memory, 3 hours</strong>, and click <strong>Launch</strong>. When the session is running, click <strong>Connect to VS Code</strong> and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). Run every command in this lab in that terminal.</p>
+<pre class="lab-code"><code class=" language-bash">hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that terminal:</p>
 <pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=&quot;$COURSE/$USER&quot;
 export SHARED=&quot;$COURSE/shared/wk3&quot;
@@ -286,7 +285,7 @@ squeue --me</code></pre>
 <p><strong>Checkpoint 1.</strong> Everyone has one job in the queue that aligns the RNA-seq, runs BRAKER3 and annotates the proteins. That is all for class time.</p>
 <hr>
 <h2 id="after-class">After Class</h2>
-<p>Everything from here on is done after class. Work on a compute node. If this is a new login, repeat the setup in Before You Start, including <code>module load samtools</code>.</p>
+<p>Everything from here on is done after class, in a VS Code session. If your class session has ended, start a new one as in Before You Start and repeat the setup from that section, including <code>module load samtools</code>.</p>
 <p>Part 2 needs only the RNA-seq alignment, which the job finishes first: you can start it as soon as <code>rna.sorted.bam.bai</code> exists, even while BRAKER3 is still running. Part 3 needs the whole job to have finished. Check the job&#x27;s state with <code>sacct</code>, replacing the example ID with your <code>annotate.sh</code> job ID:</p>
 <pre class="lab-code"><code class=" language-bash">cd $MYWORK/week-03/session-02
 sacct -j 12345 --format=JobID,JobName,State,ExitCode,Elapsed</code></pre>

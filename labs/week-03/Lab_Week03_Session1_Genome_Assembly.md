@@ -8,13 +8,13 @@ Applied Bioinformatics - Tufts University Department of Biology
 
 ## Before You Start
 
+Start VS Code on a compute node, as in Week 1. In [OnDemand](https://ondemand-prod.pax.tufts.edu/), open **Interactive Apps** > **VS Code**, request partition `batch`, **8 cores, 32 GB memory, 3 hours**, and click **Launch**. When the session is running, click **Connect to VS Code** and open a terminal from the menu (**☰** > **Terminal** > **New Terminal**). Run every command in this lab in that terminal.
+
 ```bash
-srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=8 \
-  --mem=32G --time=03:00:00 --pty bash
 hostname                      # must NOT say login-p0x
 ```
 
-When `hostname` shows a compute node, not a login node, continue in that shell:
+When `hostname` shows a compute node, not a login node, continue in that terminal:
 
 ```bash
 export COURSE=/cluster/tufts/c27sp1bio0196
@@ -120,7 +120,7 @@ sbatch assemble.sh
 squeue --me
 ```
 
-Two lines in that script are worth understanding. `module load hifiasm` sits inside the script even though you loaded it interactively: `sbatch` passes on the environment of the shell you submit from, so without it the job would work from one shell and fail from a fresh login. And because the heredoc delimiter is quoted, the script is written exactly as shown, so awk receives `"\n"` and prints a real newline between each contig name and its sequence.
+Two lines in that script are worth understanding. `module load hifiasm` sits inside the script even though you loaded it interactively: `sbatch` passes on the environment of the shell you submit from, so without it the job would work from one shell and fail from a fresh terminal. And because the heredoc delimiter is quoted, the script is written exactly as shown, so awk receives `"\n"` and prints a real newline between each contig name and its sequence.
 
 `-i` tells hifiasm to ignore earlier `.bin` cache files with the same output prefix.
 This ensures that an earlier trial with fewer reads is not reused for the full-read
@@ -282,8 +282,8 @@ Neither job needs to finish before you leave class.
 
 ## After Class
 
-Everything from here on is done after class. Work on a compute node. If this is a new login, repeat the environment setup in
-Before You Start and load the tools from Section 1.1.
+Everything from here on is done after class, in a VS Code session. If your class session has ended, start a new one as in
+Before You Start, repeat the environment setup from that section, and load the tools from Section 1.1.
 
 Wait until both jobs have finished successfully. Check their states with `sacct`,
 replacing the example IDs with your direct-assembly and pipeline job IDs:

@@ -61,10 +61,9 @@
           </header>
           <p>On Tuesday you measured four platforms. Today you act on what you found: trim the short reads, clean and filter the long reads, and compare short-read QC reports before and after trimming. Focus on what changed and whether preprocessing improved the reads.</p>
 <h2 id="before-you-start">Before You Start</h2>
-<pre class="lab-code"><code class=" language-bash">srun --partition=batch --nodes=1 --ntasks=1 --cpus-per-task=4 \
-  --mem=16G --time=03:00:00 --pty bash
-hostname</code></pre>
-<p>When <code>hostname</code> shows a compute node, not a login node, continue in that shell:</p>
+<p>Start VS Code on a compute node, as in Week 1. In <a href="https://ondemand-prod.pax.tufts.edu/">OnDemand</a>, open <strong>Interactive Apps</strong> &gt; <strong>VS Code</strong>, request partition <code>batch</code>, <strong>4 cores, 16 GB memory, 3 hours</strong>, and click <strong>Launch</strong>. When the session is running, click <strong>Connect to VS Code</strong> and open a terminal from the menu (<strong>☰</strong> &gt; <strong>Terminal</strong> &gt; <strong>New Terminal</strong>). Run every command in this lab in that terminal.</p>
+<pre class="lab-code"><code class=" language-bash">hostname</code></pre>
+<p>When <code>hostname</code> shows a compute node, not a login node, continue in that terminal:</p>
 <pre class="lab-code"><code class=" language-bash">export COURSE=/cluster/tufts/c27sp1bio0196
 export MYWORK=$COURSE/$USER
 export READS=$MYWORK/week-01/session-02/fetch/results/fastq
